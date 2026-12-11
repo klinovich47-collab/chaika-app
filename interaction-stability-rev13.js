@@ -1,6 +1,6 @@
 /* CHAIKA interaction stability: Moscow date filters, atomic marker swaps, Telegram swipe lock (rev13). */
 (() => {
-  const APP_TZ = 'Europe/Moscow';
+  const APP_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   function tzParts(value) {
     const d = value instanceof Date ? value : new Date(value);
@@ -20,8 +20,9 @@
   }
 
   function dayWindow(dateString) {
-    const start = new Date(`${dateString}T00:00:00+03:00`).getTime();
-    return { start, end: start + 24 * 60 * 60 * 1000 };
+    const day = new Date(`${dateString}T00:00:00`);
+    const end = new Date(day); end.setDate(end.getDate()+1);
+    return { start:day.getTime(), end:end.getTime() };
   }
 
   function externalLongRange(event) {

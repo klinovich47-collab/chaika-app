@@ -71,7 +71,9 @@
     return (Array.isArray(list) ? list : []).filter(e => !String(e?.source || '').trim() || (e.category === 'party' && String(e.source || '').trim()));
   }
 
+  let areaRequestSequence = 0;
   async function chaikaPivotLoadEvents(showError = false) {
+    const seq = ++areaRequestSequence;
     try {
       const now = new Date();
       const staleCutoff = new Date(now.getTime() - HOUR);
@@ -83,20 +85,16 @@
       q.append('starts_at', `lte.${to.toISOString()}`);
       q.set('or', `(expires_at.gt.${now.toISOString()},and(expires_at.is.null,starts_at.gt.${staleCutoff.toISOString()}))`);
       q.set('order', 'starts_at.asc');
-      const rows = await chaikaRequest(`events?${q}`);
+      const rows = await (window.chaikaAreaRows ? window.chaikaAreaRows(q) : chaikaRequest(`events?${q}`));
+      if (seq !== areaRequestSequence) return false;
       state.events = onlyPeopleEvents((rows || []).map(row => { const event = chaikaEvent(row); event.sourceUrl = row.source_url || ''; return event; })).filter(e => e.moderationStatus === 'published' && isEventCurrent(e));
-      state.time = 'today';
-      state.categories.clear();
-      state.price = null;
-      state.distance = 0;
-      state.query = '';
       renderMap();
       updateProfile();
       updateEmptyState();
       return true;
     } catch (error) {
-      console.error('CHAIKA user-only events', error);
-      if (showError) toast('Не удалось обновить карту');
+      console.error('CHAIKA area events', error);
+      if (seq === areaRequestSequence && showError) toast('Не удалось обновить карту');
       return false;
     }
   }

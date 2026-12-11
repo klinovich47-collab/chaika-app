@@ -89,31 +89,54 @@
     }
   }
 
-  function fallbackToCity() {
-    if (userLocated) return;
-    map.setView(SPB, CITY_ZOOM, { animate:false });
-  }
-
+  // Native Telegram location permission when supported, with browser fallback.
+  let locating = false;
+  window.chaikaLocate = function(center = true, onSuccess = null) {
+    if (locating) return;
+    locating = true;
+    let finished = false;
+    const finish = (position) => {
+      if (finished) return;
+      finished = true; locating = false;
+      if (!position || !Number.isFinite(position.latitude) || !Number.isFinite(position.longitude)) {
+        window.chaikaChooseCity?.();
+        return;
+      }
+      const {latitude:lat,longitude:lng} = position;
+      if (center) showUserLocation(lat,lng,position.horizontal_accuracy ?? position.accuracy);
+      else state.userLocation = [lat,lng];
+      onSuccess?.();
+      window.chaikaRefreshArea?.();
+    };
+    const browser = () => {
+      if (!navigator.geolocation) return finish(null);
+      navigator.geolocation.getCurrentPosition(pos => finish(pos.coords), () => finish(null), {enableHighAccuracy:false,timeout:9000,maximumAge:120000});
+    };
+    try {
+      const manager = window.Telegram?.WebApp?.LocationManager;
+      if (manager && window.Telegram.WebApp.isVersionAtLeast?.('8.0') && window.Telegram.WebApp.initData) {
+        manager.init(() => {
+          if (!manager.isLocationAvailable) return browser();
+          manager.getLocation(value => finish(value));
+        });
+      } else browser();
+    } catch (_) { browser(); }
+    setTimeout(() => finish(null),15000);
+  };
   function locateAtStartup() {
-    fallbackToCity();
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      pos => showUserLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
-      () => fallbackToCity(),
-      { enableHighAccuracy:true, timeout:7000, maximumAge:120000 }
-    );
+    if (new URLSearchParams(location.search).has('event') || String(startParam || '').startsWith('event_')) return;
+    window.chaikaLocate(true);
   }
-
-  // Make the location icon in the topbar useful as a re-center action.
-  document.addEventListener('click', e => {
-    const btn = e.target.closest('.icon-btn');
-    if (!btn) return;
-    const svg = btn.querySelector('use')?.getAttribute('href') || '';
-    if (!svg.includes('i-pin')) return;
-    if (state.userLocation) map.setView(state.userLocation, USER_ZOOM, { animate:true });
-    else locateAtStartup();
-  }, true);
-
+  requestLocation = function(center=true,onSuccess=null) {
+    window.chaikaLocate(center,()=>{
+      if (state.userLocation) {
+        els.form.elements.namedItem('lat').value=state.userLocation[0].toFixed(6);
+        els.form.elements.namedItem('lng').value=state.userLocation[1].toFixed(6);
+      }
+      onSuccess?.();
+      renderMap();
+    });
+  };
   const style = document.createElement('style');
   style.id = 'chaikaSheetGeoRev19';
   style.textContent = `

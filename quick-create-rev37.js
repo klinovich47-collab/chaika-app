@@ -113,6 +113,7 @@
     if(Array.isArray(state.userLocation) && state.userLocation.length===2){ setCoords(state.userLocation[0],state.userLocation[1]); return; }
     if(locating) return;
     locating=true; updateLocationUi('loading');
+    if(window.chaikaLocate){window.chaikaLocate(false,()=>{locating=false; if(state.userLocation){setCoords(...state.userLocation);try{map.setView(state.userLocation,15);}catch(_){}}});setTimeout(()=>{locating=false;if(!hasLocation())updateLocationUi('error');},16000);return;}
     if(!navigator.geolocation){ locating=false; updateLocationUi('error'); return; }
     navigator.geolocation.getCurrentPosition(
       pos=>{ locating=false; setCoords(pos.coords.latitude,pos.coords.longitude); try{ map?.setView?.([pos.coords.latitude,pos.coords.longitude],15); }catch{} },

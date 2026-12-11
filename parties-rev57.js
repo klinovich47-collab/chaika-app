@@ -3,7 +3,7 @@
   const isParty = e => Boolean(e && e.category === 'party' && String(e.source || '').trim());
   const isTechno = e => isParty(e) && (e.source === 'chaika_techno' || /(?:техно|techno|hardgroove|hard techno|hardtechno)/i.test(e.title + ' ' + e.description));
   const validUrl = value => { try { const u = new URL(String(value || '')); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; } catch (_) { return ''; } };
-  const partyRows = () => state.events.filter(e => isParty(e) && isEventCurrent(e)).sort((a,b) => eventStartsAt(a)-eventStartsAt(b));
+  const partyRows = () => state.events.filter(e => isParty(e) && isEventCurrent(e) && (window.chaikaIsLocalParty?.(e) ?? true)).sort((a,b) => eventStartsAt(a)-eventStartsAt(b));
   const previousTime = isWithinTime;
   isWithinTime = e => isParty(e) && state.time === 'today' ? isEventCurrent(e) : previousTime(e);
   const oldMarker = chaikaGroupMarkerIcon;
@@ -38,8 +38,8 @@
     '@media(max-width:350px){body.chaika-user-map-pivot #chaikaPivotCta{font-size:12px!important}#chaikaPartiesBtn{font-size:12px}}'
   ].join('\n');
   document.head.appendChild(style);
-  const panel = document.createElement('section'); panel.id='chaikaPartiesPanel'; panel.className='hidden'; panel.setAttribute('aria-label','Вечеринки Санкт-Петербурга');
-  panel.innerHTML='<header class="chaika-parties-head"><button type="button" class="chaika-party-back">‹ На карту</button><h2>Вечеринки</h2><p>Клубные события и техно-рейвы Петербурга · ближайший месяц</p></header><div class="chaika-party-list"></div>';
+  const panel = document.createElement('section'); panel.id='chaikaPartiesPanel'; panel.className='hidden'; panel.setAttribute('aria-label','Вечеринки рядом');
+  panel.innerHTML='<header class="chaika-parties-head"><button type="button" class="chaika-party-back">‹ На карту</button><h2>Вечеринки</h2><p>Клубные события и техно-рейвы рядом с выбранной областью · ближайший месяц</p></header><div class="chaika-party-list"></div>';
   document.body.appendChild(panel);
   const btn = document.createElement('button'); btn.type='button';btn.id='chaikaPartiesBtn';btn.textContent='★ Вечеринки'; document.body.appendChild(btn);
   function closePanel(){panel.classList.add('hidden');document.body.classList.remove('chaika-parties-open');}
@@ -54,7 +54,7 @@
       const tag=document.createElement('span');tag.className='chaika-party-tag'+(rave?' techno':'');tag.textContent=rave?'ТЕХНО-РЕЙВ':'ВЕЧЕРИНКА';photo.appendChild(tag);card.appendChild(photo);
       const body=document.createElement('div');body.className='chaika-party-body';
       const title=document.createElement('h3');title.textContent=e.title;body.appendChild(title);
-      const meta=document.createElement('p');meta.textContent=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(eventStartsAt(e)))+' · '+e.venue+(e.price?' · '+e.price+' ₽':'');body.appendChild(meta);
+      const meta=document.createElement('p');meta.textContent=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(eventStartsAt(e)))+' (время устройства) · '+e.venue+(e.price?' · '+e.price+' ₽':'');body.appendChild(meta);
       if(e.description){const desc=document.createElement('p');desc.textContent=e.description;body.appendChild(desc);}
       const actions=document.createElement('div');actions.className='chaika-party-actions';const mapBtn=document.createElement('button');mapBtn.type='button';mapBtn.textContent='На карте';mapBtn.onclick=()=>{closePanel();switchView('mapView');setTimeout(()=>{map.setView([e.lat,e.lng],15);showEvent(e.id);},80);};actions.appendChild(mapBtn);
       const link=validUrl(e.ticketUrl)||validUrl(e.sourceUrl);if(link){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent=e.ticketUrl?'Билеты / анонс':'Анонс';b.onclick=()=>openEventLink(link);actions.appendChild(b);}

@@ -6,9 +6,9 @@ const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 const bootNow = new Date();
 const dateISO = (offset = 0) => new Date(bootNow.getTime() + offset * DAY).toISOString().slice(0,10);
-function chaikaMoscowClockParts(value=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(value);const out=Object.fromEntries(parts.map(part=>[part.type,part.value]));return {date:`${out.year}-${out.month}-${out.day}`,time:`${out.hour}:${out.minute}`}}
+function chaikaMoscowClockParts(value=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(value);const out=Object.fromEntries(parts.map(part=>[part.type,part.value]));return {date:`${out.year}-${out.month}-${out.day}`,time:`${out.hour}:${out.minute}`}}
 function chaikaDefaultPeopleTime(){return chaikaMoscowClockParts(new Date(Date.now()+5*MINUTE)).time}
-function chaikaPeopleStartDate(time){const clock=String(time||'').match(/^([01]\d|2[0-3]):([0-5]\d)$/);if(!clock)return null;const today=chaikaMoscowClockParts().date;let start=new Date(`${today}T${clock[1]}:${clock[2]}:00+03:00`);if(start.getTime()<Date.now()-5*MINUTE)start=new Date(start.getTime()+DAY);return start}
+function chaikaPeopleStartDate(time){const clock=String(time||'').match(/^([01]\d|2[0-3]):([0-5]\d)$/);if(!clock)return null;const today=chaikaMoscowClockParts().date;let start=new Date(`${today}T${clock[1]}:${clock[2]}:00`);if(start.getTime()<Date.now()-5*MINUTE)start.setDate(start.getDate()+1);return start}
 const iconCategories = [
   ['guitar','Гитара','i-guitar'],['music','Музыка','i-music'],['mic','Микрофон','i-mic'],['drink','Посиделки','i-drink'],['chess','Шахматы','i-chess'],
   ['chat','Поговорить','i-chat'],['coffee','Кофе','i-coffee'],['game','Игры','i-game'],['art','Творчество','i-art'],['walk','Прогулка','i-walk'],
@@ -35,7 +35,7 @@ const concerts = [
 ];
 
 const state = {
-  events: JSON.parse(localStorage.getItem('tuda_events') || 'null') || seedEvents,
+  events: [],
   going: new Set(JSON.parse(localStorage.getItem('tuda_going') || '[]')),
   time:'today', categories:new Set(), price:null, distance:0, query:'', selectedId:null, markers:[], userLocation:null, nearbyMode:false, eventType:'instant', concertGenre:'all', refCount:Number(localStorage.getItem('tuda_refCount')||0)
 };
@@ -43,7 +43,7 @@ const user = tg?.initDataUnsafe?.user || {first_name:'Илья',username:'telegr
 const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam');
 if (startParam?.includes('ref_') && !sessionStorage.getItem('tuda_refCounted')) { state.refCount++; localStorage.setItem('tuda_refCount',String(state.refCount)); sessionStorage.setItem('tuda_refCounted','1'); }
 
-const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([59.9343,30.3351],12);
+const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([58,86],3);
 map.attributionControl.setPrefix(false);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
 L.control.zoom({position:'topright'}).addTo(map);
