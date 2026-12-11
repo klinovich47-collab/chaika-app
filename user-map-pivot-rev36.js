@@ -77,7 +77,7 @@
     try {
       const now = new Date();
       const staleCutoff = new Date(now.getTime() - HOUR);
-      const to = new Date(now.getTime() + 31 * DAY);
+      const to = new Date(now.getTime() + DAY);
       const q = new URLSearchParams();
       q.set('select', 'id,title,category,event_type,starts_at,expires_at,price_rub,venue,lat,lng,age_limit,description,ticket_url,image_url,promoted,going_count,source,source_url,moderation_status');
       q.append('moderation_status', 'eq.published');

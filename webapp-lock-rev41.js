@@ -27,7 +27,7 @@
     body.chaika-user-map-pivot #mapView{
       overflow:hidden!important;
       overscroll-behavior:none!important;
-      touch-action:none;
+      touch-action:auto;
     }
     body.chaika-user-map-pivot #map,
     body.chaika-user-map-pivot .leaflet-container{
@@ -38,7 +38,8 @@
     body.chaika-user-map-pivot .chaika-group-list,
     body.chaika-user-map-pivot #createView,
     body.chaika-user-map-pivot .event-detail-view,
-    body.chaika-user-map-pivot .event-detail-body{
+    body.chaika-user-map-pivot .event-detail-body,
+    #chaikaPartiesPanel,#chaikaCityPicker,#profileView,#feedView,#filterModal{
       touch-action:pan-y!important;
       overscroll-behavior:contain!important;
       -webkit-overflow-scrolling:touch!important;
@@ -49,7 +50,7 @@
   // iOS Safari/WebView fallback: block downward page rubber-banding at the root,
   // but keep intentional scrolling inside sheets/forms/details.
   let startY = 0;
-  const isScrollable = el => Boolean(el?.closest?.('.event-sheet,.chaika-group-list,#createView,.event-detail-view,.event-detail-body'));
+  const isScrollable = el => Boolean(el?.closest?.('.event-sheet,.chaika-group-list,#createView,.event-detail-view,.event-detail-body,#chaikaPartiesPanel,#chaikaCityPicker,#profileView,#feedView,#filterModal,[data-chaika-scroll]'));
 
   document.addEventListener('touchstart', e => {
     if (e.touches?.length === 1) startY = e.touches[0].clientY;
@@ -58,7 +59,7 @@
   document.addEventListener('touchmove', e => {
     if (!e.touches?.length || isScrollable(e.target)) return;
     const dy = e.touches[0].clientY - startY;
-    if (dy > 0) e.preventDefault();
+    if (dy > 0 && !e.target?.closest?.('#map,.leaflet-container') && e.cancelable) e.preventDefault();
   }, { passive:false });
 
   try {
