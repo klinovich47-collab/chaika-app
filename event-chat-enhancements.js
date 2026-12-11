@@ -31,6 +31,7 @@
 
   function chatErrorMessage(code){
     const value=String(code||'');
+    if(value.includes('chat not found')||value.includes('not enough rights')||value.includes('CHAT_ADMIN_REQUIRED'))return 'Ты идёшь. Администратор ещё не подключил Telegram-группу к новому боту.';
     if(value==='forum_not_configured')return 'Ты идёшь. Общий чат ещё не подключён администратором.';
     if(value==='topic_creation_pending')return 'Чат создаётся. Нажми «Чат» ещё раз через секунду.';
     if(value.includes('bot_needs_manage_topics'))return 'Боту нужны права администратора «Управление темами».';
@@ -41,7 +42,7 @@
   async function getEventChat(id,open=true){
     const event=state.events.find(x=>x.id===id);
     if(!event||!UUID_RE.test(String(id)))return false;
-    if(event.chatUrl){if(open)openTelegram(event.chatUrl);return true;}
+    if(event.source)return false;
     const initData=window.Telegram?.WebApp?.initData||'';
     if(!initData)return toast('Открой ЧАЙКУ в Telegram, чтобы войти в чат');
     try{
@@ -102,13 +103,13 @@
   }
 
   function injectSheetChat(id){
-    const event=state.events.find(x=>x.id===id);if(!event||!state.going.has(id))return;
+    const event=state.events.find(x=>x.id===id);if(!event||event.source||!state.going.has(id))return;
     const actions=els.sheet?.querySelector('.actions');if(!actions||actions.querySelector('[data-chat-event]'))return;
     actions.appendChild(makeChatButton(id,'Чат участников'));
   }
 
   function injectDetailChat(id){
-    const event=state.events.find(x=>x.id===id);if(!event||!state.going.has(id))return;
+    const event=state.events.find(x=>x.id===id);if(!event||event.source||!state.going.has(id))return;
     const actions=els.detailBody?.querySelector('.detail-actions');if(!actions||actions.querySelector('[data-chat-event]'))return;
     actions.appendChild(makeChatButton(id,'Чат участников'));
   }
@@ -116,7 +117,7 @@
   function injectFeedChats(){
     if(!els.feed)return;
     els.feed.querySelectorAll('button[data-going]').forEach(goingBtn=>{
-      const id=goingBtn.dataset.going;if(!id||!state.going.has(id))return;
+      const id=goingBtn.dataset.going;if(!id||!state.going.has(id)||state.events.find(e=>e.id===id)?.source)return;
       const actions=goingBtn.closest('.mini-actions');if(!actions||actions.querySelector('[data-chat-event]'))return;
       const btn=document.createElement('button');btn.type='button';btn.dataset.chatEvent=id;btn.textContent='💬 Чат';btn.onclick=()=>getEventChat(id,true);actions.appendChild(btn);
     });
@@ -131,6 +132,9 @@
 
   function forumErrorMessage(error){
     const code=String(error?.message||error||'');
+    if(code==='forum_chat_not_found')return 'Старая группа недоступна новому боту. Введи @username новой группы.';
+    if(code==='forum_username_changed')return 'Публичный адрес группы изменился. Введи актуальный @username.';
+    if(code==='forum_unavailable')return 'Telegram не подтвердил доступ бота. Проверь подключение ещё раз.';
     if(code==='invalid_forum_username')return 'Укажи @username публичной Telegram-группы.';
     if(code==='forum_must_be_supergroup')return 'Нужна Telegram-супергруппа, а не канал.';
     if(code==='topics_not_enabled')return 'В группе не включены «Темы». Включи их в настройках группы.';
@@ -178,10 +182,11 @@
     const section=ensureForumSection();if(!section)return;
     const isAdmin=Boolean(chaikaManagement?.isAdmin);section.classList.toggle('hidden',!isAdmin);if(!isAdmin)return;
     const forum=forumState.forum;
-    const configured=Boolean(forum?.configured);
-    const status=forumState.loading?'Проверяю подключение…':configured?`Подключено: @${escapeHtml(forum.username||'')} · ${escapeHtml(forum.title||'Telegram')}`:'Общий Telegram-форум пока не подключён.';
-    const error=forumState.error?`<div class="chaika-forum-status">${escapeHtml(forumErrorMessage(forumState.error))}</div>`:'';
-    section.innerHTML=`<div class="chaika-forum-setup"><h3>Чаты событий <span class="chaika-admin-badge">ADMIN</span></h3><div class="chaika-forum-status ${configured?'ok':''}">${status}</div>${error}<ol class="chaika-forum-steps"><li>Создай публичную Telegram-супергруппу.</li><li>Включи в ней режим «Темы».</li><li>Добавь @chaika47bot администратором с правом «Управление темами».</li><li>Вставь @username группы ниже.</li></ol><div class="chaika-forum-row"><input id="chaikaForumUsername" type="text" placeholder="@chaika_events_spb" value="${configured?'@'+escapeHtml(forum.username||''):''}"><button id="chaikaForumConnectBtn" class="secondary-btn small" type="button">Подключить</button></div><p class="muted" style="margin:0;font-size:11px">После подключения первый «Пойду» создаёт тему события, а участник сразу переходит в неё.</p></div>`;
+    const configured=Boolean(forum?.configured),verified=Boolean(forum?.verified);
+    const status=forumState.loading?'Проверяю подключение…':verified?`Подключено: @${escapeHtml(forum.username||'')} · ${escapeHtml(forum.title||'Telegram')}`:configured?`Сохранена группа @${escapeHtml(forum.username||'')}, но доступ не подтверждён.`:'Общий Telegram-форум пока не подключён.';
+    const issue=forumState.error||forum?.health_error;
+    const error=issue?`<div class="chaika-forum-status">${escapeHtml(forumErrorMessage(issue))}</div>`:'';
+    section.innerHTML=`<div class="chaika-forum-setup"><h3>Чаты событий <span class="chaika-admin-badge">ADMIN</span></h3><div class="chaika-forum-status ${verified?'ok':''}">${status}</div>${error}<ol class="chaika-forum-steps"><li>Создай публичную Telegram-супергруппу.</li><li>Включи в ней режим «Темы».</li><li>Добавь @chaika47bot администратором с правом «Управление темами».</li><li>Вставь @username группы ниже.</li></ol><div class="chaika-forum-row"><input id="chaikaForumUsername" type="text" placeholder="@chaika_events" value="${configured?'@'+escapeHtml(forum.username||''):''}"><button id="chaikaForumConnectBtn" class="secondary-btn small" type="button">Подключить</button></div><p class="muted" style="margin:0;font-size:11px">После подключения первый «Пойду» создаёт тему события, а участник сразу переходит в неё.</p></div>`;
     document.getElementById('chaikaForumConnectBtn')?.addEventListener('click',configureForum);
     if(!forumState.loaded&&!forumState.loading)queueMicrotask(loadForumStatus);
   }

@@ -64,7 +64,7 @@ async function ensureEventChat(db:any,event:any,userId:number){
     const {error:updateError}=await db.from('event_forum_topics').update({message_thread_id:threadId,chat_username:username,topic_url:url,status:'ready',lease_until:null,last_error:null,updated_at:updatedAt}).eq('event_id',event.id);if(updateError)throw updateError;
     const eventLink=`https://t.me/chaika47bot?startapp=${encodeURIComponent(`event_${event.id}`)}`;
     const starts=new Date(event.starts_at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
-    const intro=`<b>${html(event.title)}</b>\n${html(starts)} · ${html(event.venue||'')}\n\nЭто общий чат участников события в ЧАЙКЕ. Договоритесь здесь, где встретиться и как найти друг друга.\n\n<a href="${eventLink}">Открыть событие в ЧАЙКЕ</a>`;
+    const intro=`<b>${html(event.title)}</b>\n${html(starts)} МСК · ${html(event.venue||'')}\n\nЭто общий чат участников события в ЧАЙКЕ. Договоритесь здесь, где встретиться и как найти друг друга.\n\n<a href="${eventLink}">Открыть событие в ЧАЙКЕ</a>`;
     telegram('sendMessage',{chat_id:chatId,message_thread_id:threadId,text:intro,parse_mode:'HTML',disable_web_page_preview:true}).catch(error=>console.error('CHAIKA topic intro',error));
     return {chat_available:true,chat_url:url,message_thread_id:threadId};
   }catch(error){
@@ -90,11 +90,12 @@ Deno.serve(async(req)=>{
     const body=await req.json(),user=await verify(String(body.initData||'')),eventId=String(body.eventId||''),action=String(body.action||'toggle');
     if(!/^[0-9a-f-]{36}$/i.test(eventId))return reply({ok:false,error:'invalid_event_id'},400);
     const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
-    const {data:event,error:eventError}=await db.from('events').select('id,title,category,starts_at,venue,moderation_status').eq('id',eventId).maybeSingle();
+    const {data:event,error:eventError}=await db.from('events').select('id,title,category,starts_at,venue,moderation_status,source').eq('id',eventId).maybeSingle();
     if(eventError)throw eventError;if(!event||event.moderation_status!=='published')return reply({ok:false,error:'event_not_found'},404);
     const uid=Number(user.id);
 
     if(action==='chat'){
+      if(event.source)return reply({ok:false,error:'external_event_chat_unavailable'},400);
       const {data:attendee,error:attendeeError}=await db.from('event_attendees').select('event_id').eq('event_id',eventId).eq('telegram_user_id',uid).maybeSingle();if(attendeeError)throw attendeeError;
       if(!attendee)return reply({ok:false,error:'not_attending'},403);
       const chat=await safeEventChat(db,event,uid);
@@ -105,6 +106,7 @@ Deno.serve(async(req)=>{
     const {data,error}=await db.rpc('toggle_event_attendance_verified',{p_event_id:eventId,p_telegram_user_id:uid});if(error)throw error;
     const row=Array.isArray(data)?data[0]:data,going=Boolean(row?.going),goingCount=Number(row?.going_count||0);
     if(!going)return reply({ok:true,going:false,going_count:goingCount,chat_available:false});
+    if(event.source)return reply({ok:true,going:true,going_count:goingCount,chat_available:false});
     const chat=await safeEventChat(db,event,uid);
     return reply({ok:true,going:true,going_count:goingCount,...chat});
   }catch(e){

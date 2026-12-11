@@ -62,7 +62,18 @@ Deno.serve(async req=>{
     if(action==='forum_status'){
       if(!isAdmin)return reply({ok:false,error:'forbidden'},403);
       const {data,error}=await db.from('chaika_app_config').select('forum_chat_id,forum_username,forum_title,updated_at').eq('id','telegram_forum').maybeSingle();if(error)throw error;
-      return reply({ok:true,forum:data?{configured:true,chat_id:data.forum_chat_id,username:data.forum_username,title:data.forum_title,updated_at:data.updated_at}:{configured:false}});
+      if(!data)return reply({ok:true,forum:{configured:false,verified:false}});
+      const forum={configured:true,chat_id:data.forum_chat_id,username:data.forum_username,title:data.forum_title,updated_at:data.updated_at};
+      try{
+        const chat=await telegram('getChat',{chat_id:data.forum_chat_id});
+        if(chat?.type!=='supergroup')return reply({ok:true,forum:{...forum,verified:false,health_error:'forum_must_be_supergroup'}});
+        if(!chat?.is_forum)return reply({ok:true,forum:{...forum,verified:false,health_error:'topics_not_enabled'}});
+        if(!chat?.username||String(chat.username).toLowerCase()!==String(data.forum_username).toLowerCase())return reply({ok:true,forum:{...forum,verified:false,health_error:'forum_username_changed'}});
+        const me=await telegram('getMe',{});
+        const member=await telegram('getChatMember',{chat_id:chat.id,user_id:me.id});
+        const canManage=member?.status==='creator'||(member?.status==='administrator'&&Boolean(member?.can_manage_topics));
+        return reply({ok:true,forum:{...forum,verified:canManage,...(!canManage?{health_error:'bot_needs_manage_topics'}:{})}});
+      }catch(error){const message=error instanceof Error?error.message:'forum_unavailable';return reply({ok:true,forum:{...forum,verified:false,health_error:message.includes('chat not found')?'forum_chat_not_found':'forum_unavailable'}});}
     }
 
     if(action==='forum_configure'){
@@ -85,7 +96,7 @@ Deno.serve(async req=>{
       const now=new Date().toISOString();
       const row={id:'telegram_forum',forum_chat_id:chat.id,forum_username:String(chat.username),forum_title:String(chat.title||'ЧАЙКА'),configured_by:uid,updated_at:now};
       const {error:upsertError}=await db.from('chaika_app_config').upsert(row,{onConflict:'id'});if(upsertError)throw upsertError;
-      return reply({ok:true,forum:{configured:true,chat_id:chat.id,username:String(chat.username),title:String(chat.title||'ЧАЙКА'),updated_at:now}});
+      return reply({ok:true,forum:{configured:true,verified:true,chat_id:chat.id,username:String(chat.username),title:String(chat.title||'ЧАЙКА'),updated_at:now}});
     }
 
     const eventId=String(body.eventId||'');if(!/^[0-9a-f-]{36}$/i.test(eventId))throw new Error('invalid_event_id');
