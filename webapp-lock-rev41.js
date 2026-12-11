@@ -47,21 +47,7 @@
   `;
   document.head.appendChild(style);
 
-  // iOS Safari/WebView fallback: block downward page rubber-banding at the root,
-  // but keep intentional scrolling inside sheets/forms/details.
-  let startY = 0;
-  const isScrollable = el => Boolean(el?.closest?.('.event-sheet,.chaika-group-list,#createView,.event-detail-view,.event-detail-body,#chaikaPartiesPanel,#chaikaCityPicker,#profileView,#feedView,#filterModal,[data-chaika-scroll]'));
-
-  document.addEventListener('touchstart', e => {
-    if (e.touches?.length === 1) startY = e.touches[0].clientY;
-  }, { passive:true });
-
-  document.addEventListener('touchmove', e => {
-    if (!e.touches?.length || isScrollable(e.target)) return;
-    const dy = e.touches[0].clientY - startY;
-    if (dy > 0 && !e.target?.closest?.('#map,.leaflet-container') && e.cancelable) e.preventDefault();
-  }, { passive:false });
-
+  // Native swipe lock above is sufficient. Do not cancel document touchmove.
   try {
     tg?.onEvent?.('viewportChanged', lockTelegramWindow);
     tg?.onEvent?.('safeAreaChanged', lockTelegramWindow);

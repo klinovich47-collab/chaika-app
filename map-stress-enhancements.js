@@ -176,7 +176,10 @@
       document.documentElement.classList.remove('chaika-location-confirm-open');
     };
 
+    window.chaikaClearLocationPreview = () => {clearTimer();clearPreview();lastTap=null;suppressClick=false;};
+    const hasOpenOverlay = () => !els.sheet?.classList.contains('hidden') || !els.detail?.classList.contains('hidden') || document.body.classList.contains('chaika-parties-open') || document.body.classList.contains('chaika-city-open');
     const ask = latlng => {
+      if(hasOpenOverlay())return;
       clearPreview();
       pendingLatLng = latlng;
       previewMarker = L.circleMarker(latlng, {
@@ -205,14 +208,14 @@
     };
 
     container.addEventListener('pointerdown', event => {
-      if (event.button > 0) return;
+      if (event.button > 0 || hasOpenOverlay()) return;
       if (event.target.closest('.leaflet-marker-icon,.leaflet-control,button,input,select,textarea')) {
         lastTap = null;
         return;
       }
       start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };
       timer = setTimeout(() => {
-        if (!start) return;
+        if (!start || hasOpenOverlay()) return;
         const rect = container.getBoundingClientRect();
         const point = L.point(start.x - rect.left, start.y - rect.top);
         const latlng = map.containerPointToLatLng(point);

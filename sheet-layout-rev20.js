@@ -56,7 +56,7 @@
     .event-sheet.chaika-group-open{padding:0!important}
     .chaika-group-sheet{max-height:var(--chaika-sheet-max)!important;height:100%!important;min-height:0!important}
     .chaika-group-list{min-height:0!important;overflow-y:auto!important;padding-bottom:18px!important}
-    .chaika-sheet-handle{position:sticky;top:0;z-index:5;margin:7px auto 4px!important}
+    .chaika-sheet-handle{position:sticky;top:0;z-index:5;margin:7px auto 4px!important;touch-action:none!important}
     .chaika-sheet-close-fixed{
       position:absolute;right:10px;top:8px;z-index:20;width:34px;height:34px;border-radius:50%;
       border:1px solid #34343d;background:#202026;color:#fff;font-size:24px;line-height:1;
@@ -76,7 +76,7 @@
   // Drag only from the handle/header area; this avoids fighting with list scrolling.
   let drag = null;
   sheet.addEventListener('pointerdown', e => {
-    const dragZone = e.target.closest('.chaika-sheet-handle,.chaika-group-head');
+    const dragZone = e.target.closest('.chaika-sheet-handle');
     if (!dragZone || e.target.closest('button,a,input,textarea,select')) return;
     drag = { id:e.pointerId, y:e.clientY, last:e.clientY };
     sheet.setPointerCapture?.(e.pointerId);

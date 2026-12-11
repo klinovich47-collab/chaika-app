@@ -23,6 +23,8 @@
 
   function bindSheetGestures() {
     const sheet = els?.sheet;
+    // rev61: only rev20 binds dragging, and only on the dedicated handle.
+    return;
     if (!sheet || sheet.__chaikaGestureBound) return;
     sheet.__chaikaGestureBound = true;
 
