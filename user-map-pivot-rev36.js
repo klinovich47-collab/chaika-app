@@ -68,23 +68,23 @@
   }
 
   function onlyPeopleEvents(list) {
-    return (Array.isArray(list) ? list : []).filter(e => !String(e?.source || '').trim());
+    return (Array.isArray(list) ? list : []).filter(e => !String(e?.source || '').trim() || (e.category === 'party' && String(e.source || '').trim()));
   }
 
   async function chaikaPivotLoadEvents(showError = false) {
     try {
       const now = new Date();
       const staleCutoff = new Date(now.getTime() - HOUR);
-      const to = new Date(now.getTime() + DAY);
+      const to = new Date(now.getTime() + 31 * DAY);
       const q = new URLSearchParams();
-      q.set('select', 'id,title,category,event_type,starts_at,expires_at,price_rub,venue,lat,lng,age_limit,description,ticket_url,image_url,promoted,going_count,source,moderation_status');
+      q.set('select', 'id,title,category,event_type,starts_at,expires_at,price_rub,venue,lat,lng,age_limit,description,ticket_url,image_url,promoted,going_count,source,source_url,moderation_status');
       q.append('moderation_status', 'eq.published');
-      q.append('source', 'is.null');
+      q.append('and', '(or(source.is.null,category.eq.party))');
       q.append('starts_at', `lte.${to.toISOString()}`);
       q.set('or', `(expires_at.gt.${now.toISOString()},and(expires_at.is.null,starts_at.gt.${staleCutoff.toISOString()}))`);
       q.set('order', 'starts_at.asc');
       const rows = await chaikaRequest(`events?${q}`);
-      state.events = onlyPeopleEvents((rows || []).map(chaikaEvent)).filter(e => e.moderationStatus === 'published' && isEventCurrent(e));
+      state.events = onlyPeopleEvents((rows || []).map(row => { const event = chaikaEvent(row); event.sourceUrl = row.source_url || ''; return event; })).filter(e => e.moderationStatus === 'published' && isEventCurrent(e));
       state.time = 'today';
       state.categories.clear();
       state.price = null;
@@ -164,7 +164,7 @@
     const hint = document.createElement('div');
     hint.id = 'chaikaPivotHint';
     hint.className = 'chaika-pivot-hint';
-    hint.innerHTML = '<strong>Что происходит рядом?</strong><span>На карте только события, которые создают люди.</span>';
+    hint.innerHTML = '<strong>Что происходит рядом?</strong><span>На карте — встречи людей и клубные вечеринки.</span>';
     document.body.appendChild(hint);
     setTimeout(() => hint.remove(), 6500);
   }
