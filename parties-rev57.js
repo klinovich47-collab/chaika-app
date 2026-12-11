@@ -14,35 +14,79 @@
     if(/(?:\bhouse\b|хаус)/i.test(t))return 'ХАУС-ВЕЧЕРИНКА';
     return 'ВЕЧЕРИНКА';
   };
-  const photos={
-    rave:{url:'https://images.unsplash.com/photo-1763630055027-4a0ba423bd5f?auto=format&fit=crop&w=1000&q=80',author:'Laszlo Barta'},
-    party:{url:'https://images.unsplash.com/photo-1722332998970-f2335db8ab6d?auto=format&fit=crop&w=1000&q=80',author:'Ben Wicks'},
-    mixer:{url:'https://images.unsplash.com/photo-1764510380715-cce88335559f?auto=format&fit=crop&w=1000&q=80',author:'Laszlo Barta'},
-    concert:{url:'https://images.unsplash.com/photo-1546708770-589dab7b22c7?auto=format&fit=crop&w=1000&q=80',author:'Sebastian Ervi'}
+  // rev63: stable per-event allocation, with no shared stock photos in a loaded area.
+  const photoPool=[["1763630055027-4a0ba423bd5f","Laszlo Barta","rave"],["1722332998970-f2335db8ab6d","Ben Wicks","party"],["1764510380715-cce88335559f","Laszlo Barta","mixer"],["1546708770-589dab7b22c7","Sebastian Ervi","concert"],["1764510381149-6d2635a1ab36","Laszlo Barta","rave"],["1783448114350-480317978d5e","Laszlo Barta","mixer"],["1666722658862-682f3248bdc0","Fabian Bächli","rave"],["1764510377343-e5b12385791b","Laszlo Barta","rave"],["1547210841-2ceb0c5f0679","Krys Amon","mixer"],["1778040711132-55ac10d84d73","Melody C","party"],["1744313930610-1649242d1fcd","Artem Polezhaev","party"],["1775442904577-9d3fa9f7525b","Griffin Wooldridge","concert"],["1675709341324-9c98573f9281","Leon-Pascal Jc","mixer"],["1734002861999-242adfb53e92","Tijs van Leur","concert"],["1722505531280-a2f4d5f934a8","Frederick Shaw","concert"],["1692592549974-5085710ef620","Asher Hansow","concert"],["1572575156811-2ae050d748d8","Zorik D","mixer"],["1751922000953-e43c20148b35","Axel Gallay","party"]].map(([id,author,kind])=>({id,author,kind,url:'https://images.unsplash.com/photo-'+id+'?auto=format&fit=crop&w=1000&q=80'}));
+  const photoKey=value=>{
+    const url=validUrl(value);
+    if(!url)return '';
+    const match=url.match(/^https?:\/\/images\.unsplash\.com\/photo-([^?/#]+)/i);
+    return match?'unsplash:'+match[1]:url;
   };
-  const fallbackPhotos=e=>{
+  const idOf=e=>String(e.id||[e.title,e.venue,e.startsAt].join('|'));
+  const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+  const poolKinds=e=>{
     const g=genre(e);
-    if(g==='КОНЦЕРТ')return [photos.concert,photos.party];
-    if(g==='DRUM & BASS')return [photos.mixer,photos.rave,photos.party];
-    if(g==='ТЕХНО-РЕЙВ'||g==='WITCH HOUSE')return [photos.rave,photos.mixer,photos.party];
-    return [photos.party,photos.mixer,photos.rave];
+    if(g==='КОНЦЕРТ')return ['concert'];
+    if(g==='DRUM & BASS')return ['mixer','rave','party'];
+    if(g==='ТЕХНО-РЕЙВ'||g==='WITCH HOUSE')return ['rave','mixer','party'];
+    return ['party','mixer','rave'];
   };
+  function rankedPhotos(e){
+    return poolKinds(e).flatMap(kind=>photoPool.filter(p=>p.kind===kind).sort((a,b)=>hash(idOf(e)+'|'+a.id)-hash(idOf(e)+'|'+b.id)||a.id.localeCompare(b.id)));
+  }
+  const allocations=new Map();
+  const failedUrls=new Set();
+  const originalFailures=new Set();
+  const photoCacheKey='chaika-photo-picks-v63';
+  let saved={};
+  try{const parsed=JSON.parse(localStorage.getItem(photoCacheKey)||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))saved=parsed;}catch(_){}
+  function savePicks(){
+    try{localStorage.setItem(photoCacheKey,JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-600))));}catch(_){}
+  }
+  function needsStock(e){const url=validUrl(e.imageData);return !url||originalFailures.has(idOf(e)+'|'+url);}
+  function planPhotos(extra){
+    const events=new Map((state.events||[]).filter(isParty).map(e=>[idOf(e),e]));
+    if(extra&&isParty(extra))events.set(idOf(extra),extra);
+    const rows=[...events.values()].sort((a,b)=>idOf(a).localeCompare(idOf(b)));
+    const taken=new Set(rows.filter(e=>!needsStock(e)).map(e=>photoKey(e.imageData)));
+    const next=new Map();
+    const stock=rows.filter(needsStock);
+    // Keep previously assigned images first, so adding a new event doesn't shuffle existing ones.
+    for(const e of stock){
+      const id=idOf(e),pick=allocations.get(id)?.id||saved[id];
+      const p=rankedPhotos(e).find(x=>x.id===pick);
+      if(p&&!failedUrls.has(p.url)&&!taken.has(photoKey(p.url))){next.set(id,p);taken.add(photoKey(p.url));}
+    }
+    // Allocate from the preferred genre first, then other compatible club photos.
+    for(const e of stock){
+      const id=idOf(e);if(next.has(id))continue;
+      const p=rankedPhotos(e).find(x=>!failedUrls.has(x.url)&&!taken.has(photoKey(x.url)));
+      if(p){next.set(id,p);taken.add(photoKey(p.url));saved[id]=p.id;}
+    }
+    allocations.clear();for(const [id,p] of next)allocations.set(id,p);
+    savePicks();
+    return next;
+  }
   window.chaikaPublicEventGenre=genre;
   function applyPhoto(box,e,klass=''){
     if(!box||!isParty(e))return;
+    const generation=(box.__chaikaPhotoGeneration||0)+1;box.__chaikaPhotoGeneration=generation;
     box.querySelectorAll('img,.chaika-photo-note').forEach(x=>x.remove());
     box.classList.remove('has-photo','chaika-cover-unavailable');
-    const original=validUrl(e.imageData),choices=[...(original?[{url:original,author:null}]:[]),...fallbackPhotos(e)].filter((x,i,all)=>all.findIndex(y=>y.url===x.url)===i);
     const img=document.createElement('img');if(klass)img.className=klass;
     img.decoding='async';img.loading=klass?'eager':'lazy';img.referrerPolicy='no-referrer';
     const note=document.createElement('span');note.className='chaika-photo-note';note.hidden=true;box.appendChild(note);
-    let i=0;
+    const original=validUrl(e.imageData),id=idOf(e);
     const next=()=>{
-      if(i>=choices.length){img.remove();note.remove();box.classList.remove('has-photo');box.classList.add('chaika-cover-unavailable');return;}
-      const p=choices[i++];note.hidden=true;
+      if(box.__chaikaPhotoGeneration!==generation)return;
+      const p=!needsStock(e)?{url:original,author:null}:planPhotos(e).get(id);
+      // A compact text-only card is preferable to repeating someone else's cover.
+      if(!p){img.remove();note.remove();box.classList.remove('has-photo');box.classList.add('chaika-cover-unavailable');return;}
+      note.hidden=true;
       img.alt=p.author?'Тематическое фото: '+genre(e):'Афиша: '+e.title;
-      img.onload=()=>{box.classList.add('has-photo');if(p.author){note.textContent='Тематическое фото · '+p.author+' / Unsplash';note.hidden=false;}};
-      img.onerror=next;img.src=p.url;
+      img.onload=()=>{if(box.__chaikaPhotoGeneration!==generation)return;box.classList.add('has-photo');if(p.author){note.textContent='Тематическое фото · '+p.author+' / Unsplash';note.hidden=false;}};
+      img.onerror=()=>{if(box.__chaikaPhotoGeneration!==generation)return;if(p.author){failedUrls.add(p.url);if(allocations.get(id)?.id===p.id)allocations.delete(id);if(saved[id]===p.id)delete saved[id];}else originalFailures.add(id+'|'+original);next();};
+      img.src=p.url;
     };
     box.prepend(img);next();
   }
@@ -91,6 +135,7 @@
   function closePanel(){panel.classList.add('hidden');document.body.classList.remove('chaika-parties-open');}
   function renderParties(){
     const list=panel.querySelector('.chaika-party-list'), rows=partyRows();
+    planPhotos();
     const scrollBefore = panel.scrollTop;
     list.replaceChildren();
     if(!rows.length){const empty=document.createElement('p');empty.className='chaika-party-empty';empty.textContent='Подтверждённых вечеринок пока нет. Афиша обновляется по мере поступления анонсов.';list.appendChild(empty);return;}
