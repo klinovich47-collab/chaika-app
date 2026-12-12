@@ -1,0 +1,42 @@
+name: Update Saint Petersburg venue catalogue
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 3 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/spb-venues.yml'
+      - 'scripts/extract-spb-venues.py'
+permissions:
+  contents: write
+concurrency:
+  group: spb-venue-catalogue
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download open city extract and generate catalogue
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/chaika-venv
+          /tmp/chaika-venv/bin/pip install --disable-pip-version-check osmium==4.2.0
+          curl --fail --location --retry 2 --max-time 180 https://geo2day.com/russia/northwestern_federal_district/saint_petersburg.pbf -o /tmp/spb.pbf
+          /tmp/chaika-venv/bin/python scripts/extract-spb-venues.py /tmp/spb.pbf spb-venues.json
+      - name: Publish open-data snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "chaika-data[bot]"
+          git config user.email "chaika-data[bot]@users.noreply.github.com"
+          git add spb-venues.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh SPb ODbL venue snapshot"
+          git pull --rebase
+          git -c http.extraHeader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:main
