@@ -43,9 +43,9 @@ const russiaRev58 = await readFile('russia-rev58.js', 'utf8');
 const dailyRev60 = await readFile('daily-rev60.js', 'utf8');
 
 // Restored 2026-08-21 people-only app. Only basemap appearance changed in rev56.
-await writeFile('dist/index.html', index.replace('./app.js?rev=1', './app.js?rev=68').replace('width=device-width, initial-scale=1, viewport-fit=cover','width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'));
+await writeFile('dist/index.html', index.replace('./app.js?rev=1', './app.js?rev=69').replace('width=device-width, initial-scale=1, viewport-fit=cover','width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'));
 await writeFile('dist/app.js', `${app}\n\n${live}\n\n${enhancements}\n\n${safetyShare}\n\n${mapStress}\n\n${eventChat}\n\n${forumAutoconfigRev12}\n\n${mapUiRev10}\n\n${basemapCompatRev54}\n\n${darkShellRev11}\n\n${interactionStabilityRev13}\n\n${profileActivityRev14}\n\n${safeAreaRev16}\n\n${headerLayoutRev17}\n\n${supportFeedbackRev18}\n\n${sheetGeolocationRev19}\n\n${sheetLayoutRev20}\n\n${museumExhibitionsRev21}\n\n${eventVisualsRev25}\n\n${entryPromptResetRev54}\n\n${userMapPivotRev36}\n\n${quickCreateRev37}\n\n${mobilePolishRev39}\n\n${overlaySafeAreaRev40}\n\n${webappLockRev41}\n\n${profileReturnRev42}\n\n${partiesRev57}\n\n${russiaRev58}\n\n${dailyRev60}\n`);
-console.log('Prepared CHAIKA production build: fixed viewport and independent venue layer (rev=68).');
+console.log('Prepared CHAIKA production build: nationwide city search and persistent venue catalogue (rev=69).');
 
 new Script(await readFile('dist/app.js', 'utf8'), { filename: 'dist/app.js' });
 console.log('CHAIKA bundled JavaScript syntax verified.');
