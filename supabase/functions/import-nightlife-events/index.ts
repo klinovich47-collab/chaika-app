@@ -128,7 +128,7 @@ Deno.serve(async req=>{
      const daystr=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
      start=dt(daystr+"T"+d[4].padStart(2,"0")+":"+d[5]);
      if(Number.isFinite(start)&&spbDate(start)!==daystr)start=NaN;
-    }else if(!dateMatches.length&&/^сегодня\b/i.test(lines[0]||"")&&exactAddress){
+    }else if(!dateMatches.length&&/^сегодня(?:\s|$)/i.test(lines[0]||"")&&exactAddress){
      const time=text.match(/(?:^|\n)([01]?\d|2[0-3]):([0-5]\d)\s+[^\d\n]/);
      if(time)start=dt(spbDate(Date.parse(postDate))+"T"+time[1].padStart(2,"0")+":"+time[2]);
     }
