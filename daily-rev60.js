@@ -82,14 +82,14 @@
     const events=group.filter(publicEvent);
     if(!events.length)return oldGroup(group);
     const top=events.find(e=>displayCategory(e)==='techno')||events[0],key=displayCategory(top),d=defs[key]||defs.city_other;
-    const size=group.length>1?46:38;
+    const size=group.length>1?38:32;
     return L.divIcon({className:'chaika-city-marker-host',iconSize:[size,size],iconAnchor:[size/2,size/2],html:
       '<div class="chaika-city-marker '+(key==='techno'?'is-techno':'')+'" style="--city-color:'+d[1]+'" title="'+escapeHtml(d[0])+'">'+
       '<svg viewBox="0 0 24 24" aria-hidden="true">'+d[2]+'</svg>'+
       (group.length>1?'<span class="chaika-city-count">'+group.length+'</span>':'')+'</div>'});
   };
   const style=document.createElement('style');style.textContent=
-    '.chaika-city-marker-host{background:none!important;border:0!important}.chaika-city-marker{width:100%;height:100%;display:grid;place-items:center;position:relative;background:#141419;border:1.6px solid var(--city-color);border-radius:50%;color:var(--city-color);box-shadow:0 3px 12px #000b}.chaika-city-marker svg{width:65%;height:65%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.chaika-city-marker.is-techno{background:#28121f;box-shadow:0 0 11px #ff477e88}.chaika-city-count{position:absolute;top:-4px;right:-4px;background:#f5f5f5;color:#111;border-radius:20px;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;font:800 10px system-ui;border:1px solid #111}.chaika-city-cover-label{position:absolute;bottom:7px;right:7px;z-index:5;font:600 10px system-ui;background:#111b;color:#fff;padding:4px 7px;border-radius:6px;pointer-events:none}.chaika-city-cover-label[hidden]{display:none!important}.chaika-city-cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.chaika-city-marker svg path[fill="currentColor"]{fill:currentColor}';
+    '.chaika-city-marker-host{background:none!important;border:0!important}.chaika-city-marker{width:100%;height:100%;display:grid;place-items:center;position:relative;box-sizing:border-box;background:#d8ff43;border:1.5px solid #fff;border-radius:12px;color:#15170b;box-shadow:0 2px 6px #0003}.chaika-city-marker svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}.chaika-city-marker.is-techno{background:#d8ff43;box-shadow:0 2px 6px #0003}.chaika-city-count{position:absolute;top:-4px;right:-4px;background:#17171b;color:white;border-radius:20px;min-width:17px;height:17px;padding:0 3px;display:grid;place-items:center;font:700 10px system-ui;border:1px solid #fff}.chaika-city-cover-label{position:absolute;bottom:7px;right:7px;z-index:5;font:600 10px system-ui;background:#111b;color:#fff;padding:4px 7px;border-radius:6px;pointer-events:none}.chaika-city-cover-label[hidden]{display:none!important}.chaika-city-cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.chaika-city-marker svg path[fill="currentColor"]{fill:currentColor}';
   document.head.appendChild(style);
   function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
   // Local thematic artwork is unique to each event and never presented as its official poster.
@@ -242,19 +242,32 @@
     #chaikaSupportButton{right:max(14px,calc((100vw - 430px)/2 + 14px))!important;bottom:calc(76px + var(--chaika-mobile-bottom,env(safe-area-inset-bottom,0px)))!important;width:42px!important;height:42px!important}
     #chaikaAgendaBtn{right:max(64px,calc((100vw - 430px)/2 + 64px))!important;white-space:nowrap;max-width:calc(100vw - 82px)}
     body.chaika-city-open #chaikaSupportButton,body.chaika-event-filter-open #chaikaSupportButton,body.chaika-agenda-open #chaikaSupportButton,body.chaika-sheet-open #chaikaSupportButton,body.chaika-detail-open #chaikaSupportButton,body.chaika-profile-open #chaikaSupportButton{display:none!important}
-    #chaikaVenueToggle{position:absolute;left:12px;top:56px;z-index:701;background:#17171b;color:#f8d185;border:1px solid #6b593d;border-radius:12px;padding:8px 11px;font:700 12px system-ui;max-width:72%;box-shadow:0 3px 12px #0005}
-    #chaikaVenueToggle[aria-pressed=false]{color:#a7a7ad;border-color:#46464c}
+    #chaikaVenueToggle{position:absolute;left:12px;top:56px;z-index:701;background:#17171b;color:#f5f5f5;border:1px solid #ffffff20;border-radius:12px;padding:8px 11px;font:650 12px system-ui;max-width:72%;box-shadow:0 2px 6px #0002}
+    #chaikaVenueToggle[aria-pressed=false]{color:#a7a7ad}
     #chaikaVenueToggle[hidden]{display:none!important}
-    .chaika-venue-icon{background:transparent!important;border:0!important}
-    .chaika-venue-dot{width:100%;height:100%;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;border:1.5px solid #f8d185;background:#1f1b18;color:#f8d185;box-shadow:0 2px 6px #0005;font:800 11px system-ui}
-    .chaika-venue-dot svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-    .chaika-venue-popup .leaflet-popup-content-wrapper,.chaika-venue-popup .leaflet-popup-tip{background:#17171b;color:white}
-    .chaika-venue-popup .leaflet-popup-content{margin:14px;width:min(250px,65vw)!important}
-    .chaika-venue-popup h3{margin:0 0 6px;font:800 17px/1.2 system-ui;overflow-wrap:anywhere}
-    .chaika-venue-popup p{margin:6px 0;color:#b8b8bf;font:500 12px/1.4 system-ui;overflow-wrap:anywhere}
-    .chaika-venue-popup button{display:block;width:100%;text-align:left;background:#29292f;color:#fff;border:1px solid #414149;border-radius:9px;min-height:40px;padding:8px;margin:6px 0;font:650 12px system-ui;white-space:normal;overflow-wrap:anywhere}
+    .chaika-venue-icon{background:transparent!important;border:0!important;display:grid!important;place-items:center}
+    .chaika-venue-dot{width:28px;height:28px;display:grid;place-items:center;box-sizing:border-box;border-radius:10px;border:1.5px solid white;background:#222327;color:#fff;box-shadow:0 2px 5px #0003;font:650 12px system-ui}
+    .chaika-venue-dot.is-cluster{width:32px;height:32px;border-radius:50%;background:#fff;color:#222327;border:1.5px solid #222327}
+    .chaika-venue-dot svg,.venue-heading-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+    .chaika-venue-icon:focus-visible .chaika-venue-dot{outline:2px solid #b2d920;outline-offset:2px}
+    .chaika-venue-popup .leaflet-popup-content-wrapper,.chaika-venue-popup .leaflet-popup-tip{background:#17171b!important;color:#fff!important;box-shadow:0 5px 20px #0003!important}
+    .chaika-venue-popup .leaflet-popup-content-wrapper{border:1px solid #ffffff20;border-radius:20px!important;padding:0!important;text-align:left}
+    .chaika-venue-popup .leaflet-popup-content{margin:14px!important;width:min(254px,68vw)!important;line-height:1.35}
+    .chaika-venue-popup .leaflet-popup-close-button{top:8px!important;right:8px!important;width:28px!important;height:28px!important;line-height:28px!important;font:400 22px/28px system-ui!important;color:#b8b8bf!important;background:#ffffff0b!important;border-radius:50%}
+    .chaika-venue-popup .venue-heading{display:flex;align-items:flex-start;gap:10px;padding-right:25px}
+    .venue-heading-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#ffffff0d;color:#d8ff43}
+    .chaika-venue-popup h3{margin:0 24px 4px 0;font:650 16px/1.23 system-ui;letter-spacing:-.25px;overflow-wrap:anywhere}
+    .chaika-venue-popup .venue-heading h3{margin:0}
+    .chaika-venue-popup p{margin:4px 0 0;color:#a6a6af;font:400 12px/1.4 system-ui;overflow-wrap:anywhere}
+    .chaika-venue-popup .venue-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
+    .chaika-venue-popup button{display:block;width:100%;text-align:left;background:#ffffff08;color:#fff;border:1px solid #ffffff14;border-radius:11px;min-height:44px;padding:8px 10px;margin:0;font:600 12px/1.25 system-ui;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+    .chaika-venue-popup .venue-actions button{display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;padding:8px 6px}
+    .chaika-venue-popup .venue-actions svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
     .chaika-venue-popup .venue-route{background:#d8ff43;color:#15170b;border-color:#d8ff43}
-    .chaika-venue-popup .venue-list{max-height:220px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+    .chaika-venue-popup .venue-status{border-top:1px solid #ffffff12;margin-top:12px;padding-top:10px}
+    .chaika-venue-popup .venue-source{background:transparent;border:0;color:#a6a6af;font-weight:450;font-size:11px;min-height:36px;padding:6px 0 0;text-decoration:underline;text-underline-offset:3px}
+    .chaika-venue-popup .venue-list{max-height:150px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;display:grid;gap:5px;margin-top:7px}
+
   `;document.head.appendChild(css);
   // iOS ignores user-scalable=no in some WebViews: stop page gestures outside the map,
   // while Leaflet retains its own pinch and drag gestures.
@@ -300,33 +313,48 @@
   filter.querySelector('[data-venue-none]').onclick=()=>{draft.clear();drawVenueFilter();};
   filter.querySelector('.venue-filter-apply').onclick=()=>{selectedKinds=new Set(draft);try{localStorage.setItem('chaika_venue_filter_v71',JSON.stringify([...selectedKinds]));}catch(_){}closeVenueFilter();map.closePopup();render();if(failed)load(true);};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!filter.classList.contains('hidden')){e.preventDefault();closeVenueFilter();}});
-  const glass='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16l-8 9L4 4Zm8 9v7m-5 0h10M7 8h10"/></svg>';
+  const venueSvg=path=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';
+  const venueGlyph={
+    bar:venueSvg('<path d="M4 4h16l-8 9L4 4Zm8 9v7m-5 0h10M7 8h10"/>'),
+    pub:venueSvg('<path d="M5 8h11v12H5zM16 10h2a2 2 0 0 1 0 4h-2M5 8V6a3 3 0 0 1 5-2 3 3 0 0 1 5 2v2"/>'),
+    nightclub:venueSvg('<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>'),
+    theatre:venueSvg('<path d="M3 5c4 2 7 2 11 0v7c0 4-2 7-5.5 8C5 19 3 16 3 12V5Zm11 3c3 0 5-.5 7-2v7c0 3-2 6-5 7M6 10h1m3 0h1m-5 5q2.5 2 5 0"/>'),
+    cinema:venueSvg('<rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3 9-1-4 17-3 1 4M7 4l3 4m4-5 3 4M3 13h18"/>'),
+    museum:venueSvg('<path d="m3 9 9-5 9 5H3Zm2 11h14M7 10v7m5-7v7m5-7v7M4 17h16"/>'),
+    gallery:venueSvg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-6 4 5"/>')
+  };
+  const actionGlyph={route:venueSvg('<path d="m3 11 18-8-8 18-2-8-8-2Z"/>'),site:venueSvg('<path d="M7 17 17 7M7 7h10v10"/>')};
+
   const safeUrl=v=>{try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch(_){return '';}};
   const normal=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
   function button(parent,title,action,klass=''){const b=document.createElement('button');b.type='button';b.textContent=title;b.className=klass;b.onclick=action;parent.appendChild(b);return b;}
   function line(parent,tag,value){const x=document.createElement(tag);x.textContent=value;parent.appendChild(x);return x;}
   function popup(v){
-    const box=document.createElement('div');line(box,'h3',v.name);line(box,'p',[label[v.kind]||'Заведение',v.address].filter(Boolean).join(' · '));
-    const url=safeUrl(v.website);if(url)button(box,'Сайт / страница заведения',()=>openEventLink(url));
-    else button(box,'Найти заведение в Яндекс Картах',()=>openEventLink('https://yandex.ru/maps/?text='+encodeURIComponent(v.name+' '+v.address+' '+v.city)));
-    button(box,'Проложить маршрут',()=>window.chaikaOpenRoute(v),'venue-route');
+    const box=document.createElement('div');
+    const heading=document.createElement('div');heading.className='venue-heading';box.appendChild(heading);
+    const icon=document.createElement('span');icon.className='venue-heading-icon';icon.innerHTML=venueGlyph[v.kind]||'';heading.appendChild(icon);
+    const info=document.createElement('div');heading.appendChild(info);line(info,'h3',v.name);line(info,'p',label[v.kind]||'Заведение');
+    if(v.address)line(info,'p',v.address);
+    const actions=document.createElement('div');actions.className='venue-actions';box.appendChild(actions);
+    const route=button(actions,'Маршрут',()=>window.chaikaOpenRoute(v),'venue-route');route.insertAdjacentHTML('afterbegin',actionGlyph.route);
+    const url=safeUrl(v.website);const site=button(actions,url?'Сайт':'На картах',()=>openEventLink(url||('https://yandex.ru/maps/?text='+encodeURIComponent([v.name,v.address,v.city].filter(Boolean).join(' ')))));site.insertAdjacentHTML('afterbegin',actionGlyph.site);
     const name=normal(v.name);
     const events=state.events.filter(e=>isEventCurrent(e)&&name.length>=3&&kmBetween([v.lat,v.lng],[e.lat,e.lng])<=.3&&(normal(e.venue)===name||(name.length>=5&&normal(e.venue).includes(name)))).sort((a,b)=>eventStartsAt(a)-eventStartsAt(b));
-    line(box,'p',events.length?'Предстоящие события':'Подтверждённых событий пока нет');
+    line(box,'p',events.length?'Предстоящие события · '+events.length:'Ближайших подтверждённых событий нет').className='venue-status';
     if(events.length){const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const e of events)button(list,formatDate(e)+' · '+e.title,()=>{map.closePopup();showEvent(e.id);});}
-    const source=safeUrl(v.source_url);if(source&&source!==url)button(box,'Страница / источник',()=>openEventLink(source));
+    const source=safeUrl(v.source_url);if(source&&source!==url)button(box,'Источник данных',()=>openEventLink(source),'venue-source');
     L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);return box;
   }
-  function showVenue(v){L.popup({className:'chaika-venue-popup',maxWidth:270,autoPanPadding:[24,70]}).setLatLng([v.lat,v.lng]).setContent(popup(v)).openOn(map);}
+  function showVenue(v){L.popup({className:'chaika-venue-popup',maxWidth:290,autoPanPaddingTopLeft:[14,94],autoPanPaddingBottomRight:[14,104]}).setLatLng([v.lat,v.lng]).setContent(popup(v)).openOn(map);}
   function render(){
     const active=region();toggle.hidden=!active;toggle.removeAttribute('aria-pressed');toggle.setAttribute('aria-haspopup','dialog');const count=venues.filter(v=>allowed(v)&&selectedKinds.has(v.kind)&&map.getBounds().contains([v.lat,v.lng])).length;toggle.textContent=pending?'Заведения · загрузка… ▾':failed?'Заведения · повторить ▾':selectedKinds.size===0?'Заведения скрыты ▾':'Заведения · '+count+' ▾';
     layer.clearLayers();if(!active||!enabled)return;
     const zoom=map.getZoom(),bounds=map.getBounds().pad(.15),cells=new Map(),cell=zoom>=17?25:zoom>=15?44:62;
     for(const v of venues){if(!allowed(v)||!selectedKinds.has(v.kind)||!bounds.contains([v.lat,v.lng]))continue;const p=map.project([v.lat,v.lng],zoom),key=Math.floor(p.x/cell)+':'+Math.floor(p.y/cell);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(v);}
     for(const rows of cells.values()){
-      const n=rows.length,v=rows[0],lat=rows.reduce((s,x)=>s+x.lat,0)/n,lng=rows.reduce((s,x)=>s+x.lng,0)/n,size=n>1?30:25;
-      const m=L.marker([lat,lng],{pane:'chaikaVenuesPane',icon:L.divIcon({className:'chaika-venue-icon',html:'<div class="chaika-venue-dot">'+(n>1?n:({bar:glass,pub:glass,nightclub:'♪',theatre:'Т',cinema:'К',museum:'М',gallery:'Г'}[v.kind]||'•'))+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),title:n>1?n+' заведений':v.name,bubblingMouseEvents:false});
-      m.on('click',()=>{if(n===1){showVenue(v);return;}if(zoom<16){map.setView([lat,lng],Math.min(18,zoom+2));return;}const box=document.createElement('div');line(box,'h3','Заведения рядом');const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const item of rows)button(list,item.name,()=>showVenue(item));L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);L.popup({className:'chaika-venue-popup'}).setLatLng([lat,lng]).setContent(box).openOn(map);});
+      const n=rows.length,v=rows[0],lat=rows.reduce((s,x)=>s+x.lat,0)/n,lng=rows.reduce((s,x)=>s+x.lng,0)/n,size=n>1?38:34;
+      const m=L.marker([lat,lng],{pane:'chaikaVenuesPane',icon:L.divIcon({className:'chaika-venue-icon',html:'<div class="chaika-venue-dot'+(n>1?' is-cluster':'')+'">'+(n>1?n:(venueGlyph[v.kind]||'•'))+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),title:n>1?n+' заведений':v.name,bubblingMouseEvents:false});
+      m.on('click',()=>{if(n===1){showVenue(v);return;}if(zoom<16){map.setView([lat,lng],Math.min(18,zoom+2));return;}const box=document.createElement('div');line(box,'h3','Заведения рядом');const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const item of rows)button(list,item.name,()=>showVenue(item));L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);L.popup({className:'chaika-venue-popup',maxWidth:290,autoPanPaddingTopLeft:[14,94],autoPanPaddingBottomRight:[14,104]}).setLatLng([lat,lng]).setContent(box).openOn(map);});
       layer.addLayer(m);
     }
   }
