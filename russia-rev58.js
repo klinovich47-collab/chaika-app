@@ -20,10 +20,10 @@
     if (zoom>=7) {
       const bounds=map.getBounds();
       const dLat=100/111, dLng=Math.min(90,100/(111*Math.max(.13,Math.cos(center[0]*Math.PI/180))));
-      const south=Math.max(-85,Math.floor(Math.min(bounds.getSouth(),center[0]-dLat)*4)/4);
-      const north=Math.min(85,Math.ceil(Math.max(bounds.getNorth(),center[0]+dLat)*4)/4);
+      const south=59.48;
+      const north=60.30;
       const half=Math.min(179,Math.max((bounds.getEast()-bounds.getWest())/2,dLng)+.25);
-      const west=norm(Math.floor((center[1]-half)*4)/4),east=norm(Math.ceil((center[1]+half)*4)/4);
+      const west=29.30,east=30.95;
       const ranges=west<=east?[[west,east]]:[[west,180],[-180,east]];
       for(const [w,e] of ranges)jobs.push((async()=>{
         const data=[],pageSize=250;
@@ -53,7 +53,11 @@
   picker.querySelector('.chaika-locate').onclick=()=>{close();window.chaikaLocate?.(true);};
   const grid=picker.querySelector('.chaika-city-grid'); const search=document.createElement('input'); search.type='search';search.placeholder='Найти любой город России';search.setAttribute('aria-label','Поиск города');search.style.cssText='width:100%;margin-top:14px;font-size:16px;';grid.before(search);const info=document.createElement('p');grid.before(info);const normName=s=>String(s||'').toLowerCase().replace(/ё/g,'е').trim();function drawCities(){const q=normName(search.value);const found=q?allCities.filter(x=>normName(x[0]).includes(q)||normName(x[3]).includes(q)).sort((a,b)=>Number(normName(b[0])===q)-Number(normName(a[0])===q)||Number(normName(b[0]).startsWith(q))-Number(normName(a[0]).startsWith(q))):cityList;grid.replaceChildren();info.textContent=q?(found.length?'Найдено: '+found.length:'Город не найден. Можно выбрать место на карте или включить геолокацию.'):'Поиск по '+allCities.length+' городам России';for(const city of found.slice(0,100)){const [name,lat,lng,region]=city,b=document.createElement('button');b.type='button';b.textContent=q&&region&&region!==name?name+' · '+region:name;b.onclick=()=>{chosen=city;close();closeEventSheet();map.setView([lat,lng],12);label();refresh();};grid.appendChild(b);} }search.addEventListener('input',drawCities);drawCities();
   function label(){const c=selection();const nearest=allCities.reduce((best,city)=>{const km=kmBetween(c,[city[1],city[2]]);return km<best.km?{name:city[0],km}:best;},{name:'',km:Infinity});const selected=chosen&&kmBetween(c,[chosen[1],chosen[2]])<12?chosen[0]:'';btn.textContent=map.getZoom()<7?'Выбрать город ▾':selected?selected+' ▾':nearest.km<35?nearest.name+' ▾':'Область карты ▾';}
-  map.on('moveend',label);label();
+  // SPb-only beta; preserve the nationwide catalogue for later releases.
+  const spbBounds=L.latLngBounds([59.48,29.30],[60.30,30.95]);
+  map.setMaxBounds(spbBounds);map.setMinZoom(9);map.setView([59.9343,30.3351],12,{animate:false});
+  const cityHome=()=>{close();map.setView([59.9343,30.3351],12);};
+  window.chaikaChooseCity=cityHome;btn.onclick=cityHome;btn.textContent='Санкт-Петербург';
   const oldFormat=formatDate;
   formatDate=function(e){
     if(e.type==='instant'&&eventStartsAt(e)<=Date.now())return 'Сейчас';
