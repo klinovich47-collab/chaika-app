@@ -2,9 +2,9 @@
 import sys,json,math,re
 from urllib.parse import urlparse
 import osmium
-AMENITY={"bar":"bar","pub":"pub","biergarten":"biergarten","nightclub":"nightclub","restaurant":"restaurant","cafe":"cafe","fast_food":"restaurant","food_court":"restaurant","theatre":"theatre","cinema":"cinema","arts_centre":"other","community_centre":"other","music_venue":"concert_hall","karaoke_box":"karaoke","social_centre":"other","casino":"other"}
-TOURISM={"museum":"museum","gallery":"gallery","theme_park":"other","zoo":"other","aquarium":"other","attraction":"other"}
-LEISURE={"amusement_arcade":"other","bowling_alley":"bowling","escape_game":"other","water_park":"other","adult_gaming_centre":"other","miniature_golf":"other","ice_rink":"other","sports_centre":"other","dance":"other","park":"other"}
+AMENITY={"bar":"bar","pub":"pub","nightclub":"nightclub","theatre":"theatre","cinema":"cinema"}
+TOURISM={"museum":"museum","gallery":"gallery"}
+LEISURE={}
 class Handler(osmium.SimpleHandler):
     def __init__(self):
         super().__init__();self.rows=[]
