@@ -1,6 +1,6 @@
 /* CHAIKA rev57 — verified party listings and distinct techno markers. */
 (() => {
-  const isParty = e => Boolean(e && ['party','music','techno','rock','classical'].includes(e.category) && String(e.source || '').trim());
+  const isParty = e => Boolean(e && ['party','club','music','concert','techno','rock','classical'].includes(e.category) && String(e.source || '').trim());
   const isTechno = e => isParty(e) && (e.category==='techno'||e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц/i.test(String(e.title||'')+' '+String(e.description||'')));
   const validUrl = value => { try { const u = new URL(String(value || '')); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; } catch (_) { return ''; } };
 
@@ -9,7 +9,7 @@
     const t=String(e.title||'')+' '+String(e.description||'');
     if(e.category==='rock')return 'РОК-КОНЦЕРТ';
     if(e.category==='classical')return 'КЛАССИЧЕСКАЯ МУЗЫКА';
-    if(e.category==='music')return 'КОНЦЕРТ';
+    if(e.category==='music'||e.category==='concert')return 'КОНЦЕРТ';
     if(/drum\s*(?:&|and|n|’n’)\s*bass|\bdnb\b|драм[ -]?(?:энд[ -]?)?бейс|ломаные ритмы/i.test(t))return 'DRUM & BASS';
     if(/witch\s*house|витч[ -]хаус/i.test(t))return 'WITCH HOUSE';
     if(e.category==='techno'||e.source==='chaika_techno'||/техно|techno|schranz|шранц/i.test(t))return 'ТЕХНО-РЕЙВ';
