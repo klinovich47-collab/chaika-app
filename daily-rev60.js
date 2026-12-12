@@ -109,6 +109,11 @@
     img.onerror=fallback;box.prepend(img);box.appendChild(label);
     const url=validPhoto(e.imageData);if(url){img.src=url;img.alt='Афиша мероприятия';}else fallback();
   };
+  // A zero in the database is not proof of free entry.
+  const unknownPrice=e=>publicEvent(e)&&!Number(e.price)&&!/вход свободный|бесплатн/i.test(e.description||'');
+  const oldMeta=eventListMeta;eventListMeta=function(e){return unknownPrice(e)?oldMeta(e).replace(/Бесплатно/g,'Цена уточняется'):oldMeta(e);};
+  const oldDetailMeta=eventDetailMeta;eventDetailMeta=function(e){return unknownPrice(e)?oldDetailMeta(e).replace(/Бесплатно/g,'Цена уточняется'):oldDetailMeta(e);};
+  const oldShowGroup=chaikaShowEventGroup;chaikaShowEventGroup=function(group){oldShowGroup(group);if(group.length<2)return;for(const e of group.filter(unknownPrice)){const btn=[...els.sheet.querySelectorAll('[data-group-event]')].find(x=>x.dataset.groupEvent===e.id);const meta=btn?.querySelector('p');if(meta){for(const node of meta.childNodes){if(node.nodeType===3)node.textContent=node.textContent.replace('Бесплатно','Цена уточняется');}}}};
   function addPublicLink(container,e){
     if(!container||!publicEvent(e))return;
     const link=container.querySelector('[data-event-link],[data-detail-link]');
