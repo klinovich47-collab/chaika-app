@@ -18,7 +18,7 @@ class Handler(osmium.SimpleHandler):
         for v in (t.get("website"),t.get("contact:website"),t.get("contact:vk"),t.get("contact:telegram")):
             if v and urlparse(v).scheme in ("http","https") and urlparse(v).netloc: website=v;break
         addr=", ".join(x for x in (t.get("addr:street"),t.get("addr:housenumber")) if x)
-        self.rows.append(dict(id="osm-"+typ+"-"+str(obj.id),name=name,city="Санкт-Петербург",kind=kind,lat=round(lat,6),lng=round(lng,6),address=addr,website=website,source_url="https://www.openstreetmap.org/"+typ+"/"+str(obj.id)))
+        self.rows.append(dict(id="osm-"+typ+"-"+str(obj.id),name=name,city="Санкт-Петербург",kind=kind,lat=round(lat,6),lng=round(lng,6),address=addr,website=website,opening_hours=(t.get("opening_hours") or "").strip(),source_url="https://www.openstreetmap.org/"+typ+"/"+str(obj.id)))
     def node(self,n):
         if n.location.valid(): self.add(n,"node",n.location.lat,n.location.lon)
     def way(self,w):
