@@ -31,13 +31,14 @@
   const publicEvent=e=>Boolean(String(e?.source||'').trim());
   const defs={
     techno:['Техно-рейв','#ff477e','<path d="m12 2.5 2.9 6 6.6.9-4.8 4.7 1.2 6.6-5.9-3.1-5.9 3.1 1.2-6.6-4.8-4.7 6.6-.9Z" fill="currentColor"/>'],
+    city_party:['Вечеринка','#ff88a8','<path d="m4 20 4-13 9 9Z M12 4l1-2m4 6 3-2m-1 7 3 1M9 10l5 5"/><circle cx="19" cy="3" r=".8"/>'],
     club:['Клубная вечеринка','#b68cff','<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c-4 4-4 12 0 16M12 4c4 4 4 12 0 16M6.5 7.5h11M6.5 16.5h11"/><path d="M19 2v3M17.5 3.5h3"/>'],
     pub:['Пивной бар','#f8c56d','<path d="M10 3h4v4l3 5v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-8l3-5Z"/><path d="M10 3h4M7 13h10v5H7"/>'],
     restaurant:['Ресторан / коктейльный бар','#f5a67c','<path d="M4 3h16l-8 9Z M12 12v9M7 21h10M7.5 7h9"/><circle cx="14" cy="5.5" r="1"/>'],
     rock:['Рок-концерт','#ff9164','<path d="m12 12 7-7m-2-2 4 4M12 10c-2-2-5-1-6 2l-1 1c-4 0-5 5-2 8s8 2 8-2l1-1c3-1 4-4 2-6Z"/><path d="m6 16 2 2"/>'],
     classical:['Классическая музыка','#d6b3ff','<path d="m13 11 7-9M19 3l2 2M14 9c-1-2-4-1-4 1 0 1 1 2 0 3-1 1-3-1-5 1-3 3 2 8 5 7 3-1 1-4 3-5 1-1 3 0 4-2 1-2-1-4-3-3Z"/><path d="m7 17 2 2M3 21 21 7"/>'],
     concert:['Концерт','#9eabff','<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>'],
-    theatre:['Театр / балет / опера','#ff8eb6','<path d="M3 4c3 2 7 2 10 0v5c0 4-2 7-5 7s-5-3-5-7Z M12 8c3 2 6 2 9 0v6c0 4-2 7-5 7-2 0-4-2-4-4"/><path d="M5 8h1m4 0h1m-6 3q3 3 6 0m3 1h1m3 0h1m-5 6q2-3 4 0"/>'],
+    theatre:['Театр / балет / опера','#ff8eb6','<g transform="rotate(-12 7 8)"><path d="M2 3Q7 5 12 3L11.5 9Q11 14 7 15Q3 14 2.5 9Z" fill="#141419"/><path d="M4.2 7.1q1-.8 2 0m2 0q1-.8 2 0M4.5 10q2.5 3 5 0"/></g><g transform="rotate(12 17 15)"><path d="M12 9Q17 11 22 9L21.5 15Q21 20 17 22Q13 20 12.5 15Z" fill="#141419"/><path d="M14.2 13.2q1 .8 2 0m2 0q1 .8 2 0M14.5 18q2.5-3 5 0"/></g>'],
     museum:['Музей','#8bd2d8','<path d="m3 8 9-5 9 5ZM3 21h18M5 18h14M6 9v9m6-9v9m6-9v9"/>'],
     exhibition:['Выставка / галерея','#e5acff','<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="15.5" cy="9" r="2"/><path d="m4 16 5-5 5 5 3-3 4 4"/>'],
     festival:['Фестиваль / ярмарка','#a5df86','<path d="M3 20h18M5 20V9l7-6 7 6v11M3 10h18M12 3v17M5 10l7-7 7 7"/>'],
@@ -58,7 +59,11 @@
   function displayCategory(e){
     if(!publicEvent(e))return e.category;
     const c=e.category,t=(e.title+' '+e.description).toLowerCase();
-    if(c==='party')return e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц/.test(t)?'techno':'club';
+    if(c==='party'){
+      if(e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц|\bрейв\b/.test(t))return 'techno';
+      const v=String(e.venue||'').toLowerCase();
+      return /клуб|\bclub\b|vnvnc|к[-– ]?30|k[-– ]?30|грибоедов|\bsound\b|factory 3|triglinki|контркульт|\bblank\b|бланк|ритмы|рассвет|\bcommode\b/.test(v)||/клубная вечеринка|клубный сет/.test(t)?'club':'city_party';
+    }
     if(c==='music'){
       if(/классическ|органн|симфони|камерн|скрипк|фортепиан|инструментальн/.test(t))return 'classical';
       if(/рок-концерт|рок-групп|метал|metal|rock|акустическ.*рок/.test(t))return 'rock';
@@ -128,5 +133,55 @@
   window.setInterval(()=>{if(document.visibilityState==='visible'&&!window.CHAIKA_STRESS?.enabled)chaikaLoadEvents(false);},60000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!window.CHAIKA_STRESS?.enabled)chaikaLoadEvents(false);});
   state.events=state.events.map(e=>publicEvent(e)?{...e,originalCategory:e.originalCategory||e.category,category:displayCategory(e)}:e);
+
+  // rev65: multi-select category sheet; map remains the only primary view.
+  const choices=[
+    ['techno','Техно и рейвы'],['club','Клубы'],['city_party','Вечеринки'],
+    ['pub','Пивные бары'],['restaurant','Рестораны и коктейльные бары'],
+    ['rock','Рок-концерты'],['classical','Классика'],['concert','Другие концерты'],
+    ['theatre','Театры'],['museum','Музеи'],['exhibition','Выставки'],
+    ['festival','Фестивали и ярмарки'],['cinema','Кино'],['city_sport','Спорт'],
+    ['city_study','Лекции и мастер-классы'],['city_other','Другие события'],['people','События людей']
+  ];
+  const filterKey=e=>publicEvent(e)?displayCategory(e):'people';
+  const baseFiltered=filteredEvents;
+  let active=new Set(),draft=new Set();
+  filteredEvents=function(){const rows=baseFiltered();return active.size?rows.filter(e=>active.has(filterKey(e))):rows;};
+  const btn=document.getElementById('chaikaPartiesBtn');
+  const panel=document.createElement('section');panel.id='chaikaEventFilters';panel.className='hidden';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Категории событий');panel.setAttribute('aria-hidden','true');
+  panel.innerHTML='<div class="city-filter-backdrop" data-filter-close></div><div class="city-filter-sheet"><div class="city-filter-grip"></div><header class="city-filter-header"><div><h2>События на карте</h2><p>Выбери одну или несколько категорий</p></div><button type="button" class="city-filter-close" data-filter-close aria-label="Закрыть">×</button></header><div class="city-filter-scroll"><button type="button" class="city-filter-all" data-all><span>Все события</span><span class="city-filter-check"></span></button><div class="city-filter-grid"></div></div><footer class="city-filter-footer"><button type="button" class="city-filter-reset">Сбросить</button><button type="button" class="city-filter-apply">Показать на карте</button></footer></div>';
+  document.body.appendChild(panel);
+  const css=document.createElement('style');css.textContent=
+    '#chaikaEventFilters{position:fixed;inset:0;z-index:2900;display:flex;align-items:flex-end;justify-content:center;isolation:isolate}#chaikaEventFilters.hidden{display:none!important}.city-filter-backdrop{position:absolute;inset:0;background:#0009}.city-filter-sheet{position:relative;width:min(100%,520px);max-height:min(86dvh,780px);display:flex;flex-direction:column;overflow:hidden;background:#151519;border:1px solid #303038;border-radius:26px 26px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -16px 70px #0007;color:#fff}.city-filter-grip{width:36px;height:4px;border-radius:6px;background:#484850;margin:2px auto 12px}.city-filter-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:0 2px 14px}.city-filter-header h2{margin:0 0 4px;font:800 22px/1.1 system-ui}.city-filter-header p{margin:0;color:#a6a6af;font:500 12px system-ui}.city-filter-close{border:0;border-radius:12px;width:36px;height:36px;background:#2c2c33;color:white;font:24px system-ui;flex-shrink:0}.city-filter-scroll{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;padding:1px 2px 10px}.city-filter-all,.city-filter-option{border:1px solid #34343b;border-radius:14px;background:#202025;color:#eee;font:650 13px/1.25 system-ui;text-align:left;display:flex;align-items:center;gap:8px;padding:10px;min-height:52px;width:100%}.city-filter-all{margin-bottom:9px;justify-content:space-between}.city-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.city-filter-option{position:relative;min-width:0;min-height:60px}.city-filter-option svg{flex:0 0 23px;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;color:var(--filter-color)}.city-filter-name{flex:1;min-width:0;overflow-wrap:anywhere}.city-filter-count{display:block;color:#a5a5af;font:500 10px system-ui;margin-top:3px}.city-filter-check{flex:0 0 16px;width:16px;height:16px;border:1px solid #64646e;border-radius:5px;display:grid;place-items:center;font:800 12px system-ui;color:#101014}.city-filter-option[aria-pressed=true],.city-filter-all[aria-pressed=true]{border-color:#d8ff43;background:#24291b}.city-filter-option[aria-pressed=true] .city-filter-check,.city-filter-all[aria-pressed=true] .city-filter-check{background:#d8ff43;border-color:#d8ff43}.city-filter-option[aria-pressed=true] .city-filter-check:after,.city-filter-all[aria-pressed=true] .city-filter-check:after{content:"✓"}.city-filter-footer{flex-shrink:0;display:grid;grid-template-columns:1fr 2fr;gap:8px;border-top:1px solid #303038;padding-top:12px}.city-filter-footer button{min-height:48px;border-radius:14px;font:750 13px system-ui;border:1px solid #34343b}.city-filter-reset{background:#25252b;color:#fff}.city-filter-apply{background:#d8ff43;color:#15170b;border-color:#d8ff43!important}body.chaika-event-filter-open #chaikaPivotCta,body.chaika-event-filter-open #chaikaPartiesBtn{display:none!important}#chaikaPartiesBtn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#chaikaPartiesBtn.city-filter-active{box-shadow:0 0 0 2px #d8ff4370}@media(max-width:350px){.city-filter-option{padding:7px;gap:5px;font-size:12px}.city-filter-option svg{width:20px;flex-basis:20px}}';
+  document.head.appendChild(css);
+  const grid=panel.querySelector('.city-filter-grid'),all=panel.querySelector('[data-all]'),apply=panel.querySelector('.city-filter-apply');
+  function rowsForDraft(){const rows=baseFiltered();return draft.size?rows.filter(e=>draft.has(filterKey(e))):rows;}
+  function redrawSelection(){
+    all.setAttribute('aria-pressed',String(!draft.size));
+    grid.querySelectorAll('[data-event-category]').forEach(b=>b.setAttribute('aria-pressed',String(draft.has(b.dataset.eventCategory))));
+    apply.textContent='Показать на карте · '+rowsForDraft().length;
+  }
+  function refreshChoices(){
+    const counts=new Map();
+    for(const e of baseFiltered()){const k=filterKey(e);counts.set(k,(counts.get(k)||0)+1);}
+    grid.replaceChildren();
+    for(const [key,name] of choices){
+      const d=defs[key];const b=document.createElement('button');b.type='button';b.className='city-filter-option';b.dataset.eventCategory=key;b.style.setProperty('--filter-color',d?.[1]||'#d8ff43');
+      b.innerHTML=(d?'<svg viewBox="0 0 24 24" aria-hidden="true">'+d[2]+'</svg>':svgIcon('i-chat'))+'<span class="city-filter-name"></span><span class="city-filter-check" aria-hidden="true"></span>';
+      const label=b.querySelector('.city-filter-name');label.textContent=name;const n=document.createElement('span');n.className='city-filter-count';n.textContent=String(counts.get(key)||0);label.appendChild(n);
+      b.onclick=()=>{draft.has(key)?draft.delete(key):draft.add(key);redrawSelection();};grid.appendChild(b);
+    }
+    redrawSelection();
+  }
+  function updateButton(){if(!btn)return;btn.textContent=active.size?'События · '+active.size+' ▾':'Все события ▾';btn.classList.toggle('city-filter-active',Boolean(active.size));btn.setAttribute('aria-label',active.size?'Фильтр событий: выбрано '+active.size:'Все события, открыть фильтр');}
+  function closeFilters(){panel.classList.add('hidden');panel.setAttribute('aria-hidden','true');document.body.classList.remove('chaika-event-filter-open');btn?.setAttribute('aria-expanded','false');btn?.focus({preventScroll:true});}
+  function openFilters(){window.chaikaClearLocationPreview?.();closeEventSheet();draft=new Set(active);refreshChoices();panel.classList.remove('hidden');panel.setAttribute('aria-hidden','false');document.body.classList.add('chaika-event-filter-open');btn?.setAttribute('aria-expanded','true');panel.querySelector('.city-filter-close').focus({preventScroll:true});}
+  if(btn){btn.onclick=openFilters;btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-controls',panel.id);btn.setAttribute('aria-expanded','false');updateButton();}
+  all.onclick=()=>{draft.clear();redrawSelection();};
+  panel.querySelector('.city-filter-reset').onclick=()=>{draft.clear();redrawSelection();};
+  panel.querySelectorAll('[data-filter-close]').forEach(b=>b.onclick=closeFilters);
+  apply.onclick=()=>{active=new Set(draft);closeFilters();updateButton();renderMap();};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.classList.contains('hidden')){e.preventDefault();closeFilters();}});
+  const oldRender=renderMap;renderMap=function(){const r=oldRender();if(!panel.classList.contains('hidden')){const counts=new Map();for(const e of baseFiltered()){const k=filterKey(e);counts.set(k,(counts.get(k)||0)+1);}grid.querySelectorAll('[data-event-category]').forEach(b=>{b.querySelector('.city-filter-count').textContent=String(counts.get(b.dataset.eventCategory)||0);});redrawSelection();}return r;};
   renderMap();
 })();
