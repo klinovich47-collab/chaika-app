@@ -1,6 +1,6 @@
 // Citywide public venue catalogue, sourced from OpenStreetMap (ODbL).
-const QUERY='[out:json][timeout:18];area["boundary"="administrative"]["admin_level"="4"]["name"="Санкт-Петербург"]->.city;nwr["amenity"~"^(bar|pub|nightclub|biergarten)$"]["name"](area.city);out center;';
-const ENDPOINTS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const QUERY='[out:json][timeout:18];area(3600337422)->.city;nwr(area.city)["amenity"~"^(bar|pub|nightclub|biergarten)$"]["name"];out center;';
+const ENDPOINTS=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter'];
 let cached=null, pending=null;
 function normalize(data){
  if(!Array.isArray(data?.elements)||data.remark)throw Error('Incomplete Overpass response');
@@ -18,10 +18,10 @@ function normalize(data){
 async function load(){
  let last;
  for(const endpoint of ENDPOINTS){try{
- const response=await fetch(endpoint+'?data='+encodeURIComponent(QUERY),{signal:AbortSignal.timeout(22000),headers:{Accept:'application/json','User-Agent':'ChaikaVenueCatalogue/1.0'}});
+ const response=await fetch(endpoint,{method:'POST',body:new URLSearchParams({data:QUERY}),signal:AbortSignal.timeout(22000),headers:{Accept:'application/json','User-Agent':'ChaikaVenueCatalogue/1.0'}});
  if(!response.ok)throw Error('Overpass '+response.status);
- return normalize(await response.json());
- }catch(e){last=e;}}
+ const raw=await response.text();let data;try{data=JSON.parse(raw);}catch{throw Error('Non-JSON response: '+raw.slice(0,600));}return normalize(data);
+ }catch(e){console.warn('Overpass upstream',endpoint,e.message);last=e;}}
  throw last;
 }
 module.exports=async function handler(req,res){
