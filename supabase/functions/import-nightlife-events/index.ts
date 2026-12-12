@@ -37,20 +37,21 @@ Deno.serve(async req=>{
  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
  const now=Date.now(),until=now+31*DAY;
  const errors:string[]=[],unlocated:string[]=[],sourceCounts:Record<string,number>={};
- let added=0,updated=0,duplicate=0,review=0,expired=0;
+ let added=0,updated=0,duplicate=0,review=0,expired=0,telegramAdded=0,telegramUpdated=0;
  try{
   const catalog:any[]=[];for(let i=0;;i+=500){const {data,error}=await db.from("venues").select("id,name,kind,lat,lng,address,source_url").eq("city","Санкт-Петербург").eq("active",true).order("id").range(i,i+499);if(error)throw error;catalog.push(...data);if(data.length<500)break}
   // ODbL snapshot is the same public source that already supplies the map. Only exact address matches are trusted.
   let osm:any[]=[];try{const d=JSON.parse(await read("https://raw.githubusercontent.com/klinovich47-collab/chaika-app/main/spb-venues.json"));osm=Array.isArray(d.venues)?d.venues:[]}catch(e){errors.push("OSM snapshot: "+String(e))}
   const places=[...catalog,...osm].filter(validCoords);
   const known=["https://rupor.events/spb/nightlife",BASE+"/spb/"+spbDate(now-DAY),BASE+"/spb/"+spbDate(now),BASE+"/spb/"+spbDate(now+DAY),"https://t.me/s/rupor_events_spb","https://t.me/s/griboedovclub","https://t.me/s/blankclub","https://t.me/s/nypralink"];
-  const list=await batches(known,4,async url=>{try{const h=await read(url);const found=links(h);sourceCounts[url]=found.length;return found}catch(e){errors.push(url+": "+String(e));return [] as string[]}});
+  const channelHtml=new Map<string,string>();
+  const list=await batches(known,4,async url=>{try{const h=await read(url);if(url.startsWith('https://t.me/s/'))channelHtml.set(url,h);const found=links(h);sourceCounts[url]=found.length;return found}catch(e){errors.push(url+": "+String(e));return [] as string[]}});
   const all=[...new Set(list.flat())].filter(u=>{const day=u.split("/event/")[1].slice(0,10);return day>=spbDate(now-DAY)&&day<=spbDate(until)});
   // Priority to listings from previous night and the next day; remaining nightlife dates follow.
   const sorted=all.sort((a,b)=>a.split("/event/")[1].slice(0,10).localeCompare(b.split("/event/")[1].slice(0,10)));
   // Daily pages contain other kinds of events; ensure the main nightlife feed is never crowded out.
   const main=new Set(list[0]||[]), core=sorted.filter(u=>main.has(u)), rest=sorted.filter(u=>!main.has(u)); const offset=rest.length?(Math.floor(now/(30*60000))*Math.max(1,90-core.length))%rest.length:0; const selected=[...core,...rest.slice(offset),...rest.slice(0,offset)].slice(0,90);
-  const existing:any[]=[];for(let i=0;;i+=500){const {data,error}=await db.from("events").select("id,title,source,source_event_id,source_url,venue,lat,lng,starts_at,expires_at,description,image_url,ticket_url,moderation_status").gte("starts_at",new Date(now-2*DAY).toISOString()).lte("starts_at",new Date(until).toISOString()).order("id").range(i,i+499);if(error)throw error;existing.push(...data);if(data.length<500)break}
+  const existing:any[]=[];for(let i=0;;i+=500){const {data,error}=await db.from("events").select("id,title,source,source_event_id,source_url,venue,lat,lng,starts_at,expires_at,description,image_url,ticket_url,moderation_status,moderation_metadata").gte("starts_at",new Date(now-2*DAY).toISOString()).lte("starts_at",new Date(until).toISOString()).order("id").range(i,i+499);if(error)throw error;existing.push(...data);if(data.length<500)break}
   // Fetch in bounded batches. Do not copy prose from the source: use title, genres and factual line-up only.
   const parsed=await batches(selected,8,async url=>{try{const h=await read(url);const event=ld(h).find(e=>String(e["@type"]).includes("Event")&&e.startDate&&e.location&&e.name);return event?{url,event}:null}catch(e){errors.push(url+": "+String(e));return null}});
   for(const entry of parsed){
@@ -96,7 +97,77 @@ Deno.serve(async req=>{
    if(error){errors.push("insert "+title+": "+error.message);continue}
    if(data?.length){added++;if(mod==="review")review++;existing.push({...row,id:data[0].id})}
   }
-  const result={ok:true,links:all.length,attempted:selected.length,parsed:parsed.filter(Boolean).length,added,updated,duplicate,review,expired,unlocated:unlocated.length,unlocated_examples:unlocated.slice(0,20),sources:sourceCounts,errors:errors.slice(0,30)};
+
+  // A direct official-channel adapter. A venue, exact date/time and an event announcement
+  // are required. Cross-promotions and non-event posts are never treated as announcements.
+  const official=channelHtml.get("https://t.me/s/griboedovclub")||"";
+  const club=catalog.find(v=>placeKey(v.name)===placeKey("Грибоедов")&&validCoords(v));
+  if(club&&official){
+   const marks=[...official.matchAll(/data-post="griboedovclub\/(\d+)"/g)];
+   for(let i=0;i<marks.length;i++){
+    const m=marks[i],block=official.slice(m.index!,marks[i+1]?.index??official.length);
+    const raw=block.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1];
+    const postDate=block.match(/class="tgme_widget_message_date"[^>]*><time datetime="([^"]+)"/i)?.[1];
+    if(!raw||!postDate||!Number.isFinite(Date.parse(postDate)))continue;
+    const post=raw.replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&gt;/g,">").replace(/&nbsp;/g," ");
+    const lines=post.split(/\n+/).map(x=>clean(x,300)).filter(Boolean);
+    const text=lines.join("\n");
+    if(/двух площадках|в гостях у|отменен|отменён|перенос|мерч|розыгрыш/i.test(text))continue;
+    const exactAddress=/воронежская\s*(?:ул\.?\s*)?(?:,\s*)?2\s*[аa]/i.test(text);
+    const clubNamed=/\bgriboedov\b|грибоедов/i.test(text);
+    if(!exactAddress&&!clubNamed)continue;
+    const ticketMatch=[...raw.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)].find(a=>/билет/i.test(clean(a[2])));
+    const ticket=safe(ticketMatch?.[1]?.replace(/&amp;/g,"&"));
+    if(!ticket&&!/вход|вечеринк|музыкальная программа|line.?up/i.test(text))continue;
+    const dateMatches=[...text.matchAll(/(?:^|[\s(])(\d{1,2})[./](\d{1,2})(?:[./](\d{4}))?\s*(?:[·•—–\-/]\s*|в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?!\d)/gim)];
+    let start=NaN;
+    if(dateMatches.length===1){
+     const d=dateMatches[0],day=Number(d[1]),month=Number(d[2]),postMs=Date.parse(postDate);
+     let year=d[3]?Number(d[3]):Number(spbDate(postMs).slice(0,4));
+     if(!d[3]&&month===1&&Number(spbDate(postMs).slice(5,7))===12)year++;
+     const daystr=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+     start=dt(daystr+"T"+d[4].padStart(2,"0")+":"+d[5]);
+     if(Number.isFinite(start)&&spbDate(start)!==daystr)start=NaN;
+    }else if(!dateMatches.length&&/^сегодня\b/i.test(lines[0]||"")&&exactAddress){
+     const time=text.match(/(?:^|\n)([01]?\d|2[0-3]):([0-5]\d)\s+[^\d\n]/);
+     if(time)start=dt(spbDate(Date.parse(postDate))+"T"+time[1].padStart(2,"0")+":"+time[2]);
+    }
+    if(!Number.isFinite(start)||start<now-DAY||start>until)continue;
+    const lastSlots=[...text.matchAll(/(?:^|\n)([01]?\d|2[0-3]):([0-5]\d)\s+[^\d\n]/g)].map(t=>{let ts=dt(spbDate(start)+"T"+t[1].padStart(2,"0")+":"+t[2]);if(ts<start)ts+=DAY;return ts}).filter(t=>t>=start&&t<=start+12*HOUR);
+    const last=lastSlots.length>=3?Math.max(...lastSlots):null;
+    const end=last!==null?last+90*60000:start+8*HOUR;
+    if(end<=now)continue;
+    const existingAt=existing.filter(x=>x.source&&x.moderation_status==="published"&&Math.abs(Number(x.lat)-Number(club.lat))<.001&&Math.abs(Number(x.lng)-Number(club.lng))<.001&&Math.abs(Date.parse(x.starts_at)-start)<30*60000);
+    const url="https://t.me/griboedovclub/"+m[1];
+    const candidate=existingAt.length===1?existingAt[0]:null;
+    if(candidate){
+     const patch:Record<string,unknown>={};
+     if(!candidate.ticket_url&&ticket)patch.ticket_url=ticket;
+     if(last!==null&&candidate.moderation_metadata?.end_time_estimated===true&&Date.parse(candidate.expires_at)<=last){
+      patch.expires_at=new Date(end).toISOString();
+      patch.moderation_metadata={...candidate.moderation_metadata,end_time_estimated:true,last_confirmed_set_start:new Date(last).toISOString(),schedule_source:url};
+      patch.description=clean(candidate.description,480)+" Последний объявленный сет начинается в "+new Date(last+TZ).toISOString().slice(11,16)+". Окончание ориентировочное.";
+     }
+     if(Object.keys(patch).length){const {error}=await db.from("events").update(patch).eq("id",candidate.id);if(error)errors.push("Telegram update: "+error.message);else{telegramUpdated++;Object.assign(candidate,patch)}}
+     continue
+    }
+    if(existingAt.length>1)continue;
+    // A standalone announcement may use a descriptive title if the organizer did not name the party.
+    // Generic "today" schedules without an existing event are not auto-published.
+    if(dateMatches.length!==1||!ticket)continue;
+    let title=clean(lines[0],100);
+    if(/^\d{1,2}[./]\d{1,2}/.test(title))title="Вечеринка — Грибоедов";
+    else if(title.length<3||/сегодня|билеты|расписание/i.test(title))continue;
+    const rave=/techno|техно|рейв|\brave\b|hard groove|schranz/i.test(text);
+    const mod=moderation(text);if(mod==="rejected")continue;
+    const row={title,category:rave?"techno":"party",event_type:"planned",starts_at:new Date(start).toISOString(),expires_at:new Date(end).toISOString(),price_rub:0,venue:"Санкт-Петербург · Грибоедов, Воронежская улица, 2А",lat:Number(club.lat),lng:Number(club.lng),age_limit:0,description:"Анонс из официального канала клуба. Цена не указана. Время окончания ориентировочное.",ticket_url:ticket,organizer_name:"Грибоедов",moderation_status:mod,promoted:false,source:"griboedov_telegram",source_event_id:m[1],source_url:url,imported_at:new Date().toISOString(),moderation_metadata:{end_time_estimated:true,schedule_source:url}};
+    const {data,error}=await db.from("events").upsert(row,{onConflict:"source,source_event_id",ignoreDuplicates:true}).select("id");
+    if(error)errors.push("Telegram insert "+title+": "+error.message);
+    else if(data?.length){telegramAdded++;existing.push({...row,id:data[0].id})}
+   }
+  }
+
+  const result={ok:true,telegram_added:telegramAdded,telegram_updated:telegramUpdated,links:all.length,attempted:selected.length,parsed:parsed.filter(Boolean).length,added,updated,duplicate,review,expired,unlocated:unlocated.length,unlocated_examples:unlocated.slice(0,20),sources:sourceCounts,errors:errors.slice(0,30)};
   console.log(JSON.stringify(result));return json(result);
  }catch(e){console.error(String(e));return json({ok:false,error:String(e),added,updated,errors},500)}
 });
