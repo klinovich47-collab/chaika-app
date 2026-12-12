@@ -76,14 +76,16 @@
   function showUserLocation(lat, lng, accuracy) {
     userLocated = true;
     state.userLocation = [lat, lng];
-    map.setView([lat, lng], USER_ZOOM, { animate:false });
+    const limit=map.options.maxBounds;
+    if(limit&&!L.latLngBounds(limit).contains([lat,lng]))map.setMaxBounds(null);
+    map.stop();map.setView([lat, lng], USER_ZOOM, { animate:false });
     if (window.L) {
       if (window.__chaikaUserDot) map.removeLayer(window.__chaikaUserDot);
       window.__chaikaUserDot = L.circleMarker([lat,lng], {
         radius:7, weight:3, color:'#fff', fillColor:'#4f8cff', fillOpacity:1
       }).addTo(map);
+      if (window.__chaikaUserAccuracy) {map.removeLayer(window.__chaikaUserAccuracy);window.__chaikaUserAccuracy=null;}
       if (Number.isFinite(accuracy)) {
-        if (window.__chaikaUserAccuracy) map.removeLayer(window.__chaikaUserAccuracy);
         window.__chaikaUserAccuracy = L.circle([lat,lng], {
           radius:Math.min(Math.max(accuracy, 20), 1200), weight:1, opacity:.25, fillOpacity:.04
         }).addTo(map);
@@ -92,48 +94,62 @@
   }
 
   // Native Telegram location permission when supported, with browser fallback.
-  let locating = false;
-  window.chaikaLocate = function(center = true, onSuccess = null) {
-    if (locating) return;
-    locating = true;
-    let finished = false;
-    const finish = (position) => {
-      if (finished) return;
-      finished = true; locating = false;
-      if (!position || !Number.isFinite(position.latitude) || !Number.isFinite(position.longitude)) {
-        window.chaikaChooseCity?.();
+  let request=null;
+  window.chaikaLocate = function(center = true, onSuccess = null, manual = true) {
+    // A user tap can replace an unfinished automatic startup request.
+    if(request){if(!manual)return;request.cancel();}
+    let finished=false,nativeTimer,browserTimer,browserStarted=false;
+    const button=document.getElementById('locationBtn');
+    const cleanup=()=>{clearTimeout(nativeTimer);clearTimeout(browserTimer);if(request===job)request=null;if(manual&&button){button.removeAttribute('aria-busy');button.classList.remove('chaika-locating');}};
+    const job={cancel(){finished=true;cleanup();}};request=job;
+    if(manual&&button){button.setAttribute('aria-busy','true');button.classList.add('chaika-locating');}
+    const valid=p=>p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;
+    const finish=(position,error)=>{
+      if(finished)return;
+      finished=true;cleanup();
+      if(!valid(position)){
+        if(manual)toast(error?.code===1?'Разреши геолокацию в настройках Telegram и iPhone':'Не удалось определить геопозицию. Проверь службы геолокации и повтори.');
         return;
       }
-      const {latitude:lat,longitude:lng} = position;
-      if (center) showUserLocation(lat,lng,position.horizontal_accuracy ?? position.accuracy);
-      else state.userLocation = [lat,lng];
+      const {latitude:lat,longitude:lng}=position;
+      const inSpb=lat>=59.48&&lat<=60.30&&lng>=29.30&&lng<=30.95;
+      if(center&&(manual||inSpb))showUserLocation(lat,lng,position.horizontal_accuracy??position.accuracy);
+      else state.userLocation=[lat,lng];
+      if(manual&&center)toast(inSpb?'Геопозиция определена':'Геопозиция определена. Каталог пока только в Санкт-Петербурге.');
       onSuccess?.();
       window.chaikaRefreshArea?.();
     };
-    const browser = () => {
-      if (!navigator.geolocation) return finish(null);
-      navigator.geolocation.getCurrentPosition(pos => finish(pos.coords), () => finish(null), {enableHighAccuracy:false,timeout:9000,maximumAge:120000});
+    const browser=()=>{
+      if(finished||browserStarted)return;
+      browserStarted=true;clearTimeout(nativeTimer);
+      if(!navigator.geolocation){finish(null);return;}
+      browserTimer=setTimeout(()=>finish(null),13000);
+      try{navigator.geolocation.getCurrentPosition(pos=>finish(pos.coords),err=>finish(null,err),{enableHighAccuracy:manual,timeout:12000,maximumAge:manual?0:60000});}catch(err){finish(null,err);}
     };
-    try {
-      const manager = window.Telegram?.WebApp?.LocationManager;
-      if (manager && window.Telegram.WebApp.isVersionAtLeast?.('8.0') && window.Telegram.WebApp.initData) {
-        manager.init(() => {
-          if (!manager.isLocationAvailable) return browser();
-          manager.getLocation(value => finish(value));
-        });
-      } else browser();
-    } catch (_) { browser(); }
-    setTimeout(() => finish(null),15000);
+    try{
+      const tg=window.Telegram?.WebApp,manager=tg?.LocationManager;
+      if(manager&&tg.isVersionAtLeast?.('8.0')&&tg.initData){
+        nativeTimer=setTimeout(browser,7000);
+        const locate=()=>{
+          if(finished||browserStarted)return;
+          if(!manager.isLocationAvailable){browser();return;}
+          try{manager.getLocation(value=>{if(finished)return;if(valid(value))finish(value);else browser();});}catch(_){browser();}
+        };
+        if(manager.isInited)locate();else manager.init(locate);
+      }else browser();
+    }catch(_){browser();}
   };
+  const locationStyle=document.createElement('style');locationStyle.textContent='#locationBtn.chaika-locating{opacity:.55;outline:1px solid #d8ff43;outline-offset:2px}';document.head.appendChild(locationStyle);
   function locateAtStartup() {
     if (new URLSearchParams(location.search).has('event') || String(startParam || '').startsWith('event_')) return;
-    window.chaikaLocate(true);
+    window.chaikaLocate(true,null,false);
   }
   requestLocation = function(center=true,onSuccess=null) {
     window.chaikaLocate(center,()=>{
       if (state.userLocation) {
-        els.form.elements.namedItem('lat').value=state.userLocation[0].toFixed(6);
-        els.form.elements.namedItem('lng').value=state.userLocation[1].toFixed(6);
+        const latField=els.form?.elements.namedItem('lat'),lngField=els.form?.elements.namedItem('lng');
+        if(latField)latField.value=state.userLocation[0].toFixed(6);
+        if(lngField)lngField.value=state.userLocation[1].toFixed(6);
       }
       onSuccess?.();
       renderMap();
