@@ -56,7 +56,7 @@
   // SPb-only beta; preserve the nationwide catalogue for later releases.
   const spbBounds=L.latLngBounds([59.48,29.30],[60.30,30.95]);
   map.setMaxBounds(spbBounds);map.setMinZoom(9);map.setView([59.9343,30.3351],12,{animate:false});
-  const cityHome=()=>{close();map.setView([59.9343,30.3351],12);};
+  const cityHome=()=>{close();map.setMaxBounds(spbBounds);map.setView([59.9343,30.3351],12);};
   window.chaikaChooseCity=cityHome;btn.onclick=cityHome;btn.textContent='Санкт-Петербург';
   const oldFormat=formatDate;
   formatDate=function(e){
