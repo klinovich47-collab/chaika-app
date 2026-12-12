@@ -1,16 +1,18 @@
 /* CHAIKA rev57 — verified party listings and distinct techno markers. */
 (() => {
-  const isParty = e => Boolean(e && ['party','music'].includes(e.category) && String(e.source || '').trim());
-  const isTechno = e => isParty(e) && (/(?:^|[·,]\s*|\bклуб\s+)[«"']?(?:грибоедов|griboedov|[кk][\s–—-]*30|ритмы|ritmy|sound|саунд)(?=$|[\s»"',·/])/iu.test(String(e.venue||'')) || /(?:^|[\s×&])ломаные ритмы(?:$|\s)/iu.test(String(e.title||'')));
+  const isParty = e => Boolean(e && ['party','music','techno','rock','classical'].includes(e.category) && String(e.source || '').trim());
+  const isTechno = e => isParty(e) && (e.category==='techno'||e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц/i.test(String(e.title||'')+' '+String(e.description||'')));
   const validUrl = value => { try { const u = new URL(String(value || '')); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; } catch (_) { return ''; } };
 
   // Venue highlighting and musical genre are separate concepts.
   const genre=e=>{
     const t=String(e.title||'')+' '+String(e.description||'');
+    if(e.category==='rock')return 'РОК-КОНЦЕРТ';
+    if(e.category==='classical')return 'КЛАССИЧЕСКАЯ МУЗЫКА';
     if(e.category==='music')return 'КОНЦЕРТ';
     if(/drum\s*(?:&|and|n|’n’)\s*bass|\bdnb\b|драм[ -]?(?:энд[ -]?)?бейс|ломаные ритмы/i.test(t))return 'DRUM & BASS';
     if(/witch\s*house|витч[ -]хаус/i.test(t))return 'WITCH HOUSE';
-    if(e.source==='chaika_techno'||/техно|techno|schranz|шранц/i.test(t))return 'ТЕХНО-РЕЙВ';
+    if(e.category==='techno'||e.source==='chaika_techno'||/техно|techno|schranz|шранц/i.test(t))return 'ТЕХНО-РЕЙВ';
     if(/(?:\bhouse\b|хаус)/i.test(t))return 'ХАУС-ВЕЧЕРИНКА';
     return 'ВЕЧЕРИНКА';
   };
@@ -26,7 +28,7 @@
   const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
   const poolKinds=e=>{
     const g=genre(e);
-    if(g==='КОНЦЕРТ')return ['concert'];
+    if(['КОНЦЕРТ','РОК-КОНЦЕРТ','КЛАССИЧЕСКАЯ МУЗЫКА'].includes(g))return ['concert'];
     if(g==='DRUM & BASS')return ['mixer','rave','party'];
     if(g==='ТЕХНО-РЕЙВ'||g==='WITCH HOUSE')return ['rave','mixer','party'];
     return ['party','mixer','rave'];
@@ -81,7 +83,7 @@
       if(box.__chaikaPhotoGeneration!==generation)return;
       const p=!needsStock(e)?{url:original,author:null}:planPhotos(e).get(id);
       // A compact text-only card is preferable to repeating someone else's cover.
-      if(!p){img.remove();note.remove();box.classList.remove('has-photo');box.classList.add('chaika-cover-unavailable');return;}
+      if(!p){img.remove();note.remove();box.classList.remove('has-photo');if(window.chaikaCityCover){window.chaikaCityCover(box,e,klass);return;}box.classList.add('chaika-cover-unavailable');return;}
       note.hidden=true;
       img.alt=p.author?'Тематическое фото: '+genre(e):'Афиша: '+e.title;
       img.onload=()=>{if(box.__chaikaPhotoGeneration!==generation)return;box.classList.add('has-photo');if(p.author){note.textContent='Тематическое фото · '+p.author+' / Unsplash';note.hidden=false;}};
