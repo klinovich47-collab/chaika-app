@@ -279,6 +279,7 @@
     .chaika-venue-popup h3{margin:0 24px 4px 0;font:650 16px/1.23 system-ui;letter-spacing:-.25px;overflow-wrap:anywhere}
     .chaika-venue-popup .venue-heading h3{margin:0}
     .chaika-venue-popup p{margin:4px 0 0;color:#a6a6af;font:400 12px/1.4 system-ui;overflow-wrap:anywhere}
+    .chaika-venue-popup .venue-description{margin:10px 0 0;color:#d4d4da;font:400 12px/1.5 system-ui;overflow-wrap:anywhere;white-space:normal}
     .chaika-venue-popup .venue-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
     .chaika-venue-popup button{display:block;width:100%;text-align:left;background:#ffffff08;color:#fff;border:1px solid #ffffff14;border-radius:11px;min-height:44px;padding:8px 10px;margin:0;font:600 12px/1.25 system-ui;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
     .chaika-venue-popup .venue-actions button{display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;padding:8px 6px}
@@ -381,12 +382,19 @@
   const normal=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
   function button(parent,title,action,klass=''){const b=document.createElement('button');b.type='button';b.textContent=title;b.className=klass;b.onclick=action;parent.appendChild(b);return b;}
   function line(parent,tag,value){const x=document.createElement(tag);x.textContent=value;parent.appendChild(x);return x;}
+  function venueDescription(v){
+    const raw=String(v.description||'').replace(/\s+/g,' ').trim();
+    if(raw){if(raw.length<=200)return raw;const clipped=raw.slice(0,197);const space=clipped.lastIndexOf(' ');return (space>130?clipped.slice(0,space):clipped).trimEnd()+'…';}
+    const formats={bar:'Бар для вечернего отдыха.',pub:'Паб с форматом пивного заведения.',nightclub:'Площадка ночного досуга и вечеринок.',museum:'Музейное пространство для знакомства с экспозицией.',theatre:'Театральная площадка для спектаклей.',cinema:'Площадка для кинопоказов.',gallery:'Выставочное пространство.'};
+    return (formats[v.kind]||'Место для досуга.')+' Подробности уточняются.';
+  }
   function popup(v){
     const box=document.createElement('div');
     const heading=document.createElement('div');heading.className='venue-heading';box.appendChild(heading);
     const icon=document.createElement('span');icon.className='venue-heading-icon';icon.innerHTML=venueGlyph[v.kind]||'';const hours=venueHours(v);icon.style.color=hours.status==='open'?venueColors[v.kind]:'#a6a6af';heading.appendChild(icon);
     const info=document.createElement('div');heading.appendChild(info);line(info,'h3',v.name);line(info,'p',label[v.kind]||'Заведение');
     if(v.address)line(info,'p',v.address);
+    line(box,'p',venueDescription(v)).className='venue-description';
     const hoursBox=document.createElement('div');hoursBox.className='venue-hours';box.appendChild(hoursBox);
     const hoursTitle=line(hoursBox,'div',statusText[hours.status]);hoursTitle.className='venue-hours-title is-'+hours.status;
     line(hoursBox,'p',hours.today);
@@ -425,13 +433,13 @@
     try{
       const data=[],ranges=w<=e?[[w,e]]:[[w,180],[-180,e]];
       for(const [west,east] of ranges)for(let offset=0;;offset+=500){
-        const q=new URLSearchParams({select:'id,name,city,kind,lat,lng,address,website,source_url',active:'eq.true',city:'eq.Санкт-Петербург',kind:'in.('+Object.keys(venueKinds).join(',')+')',order:'id.asc',limit:'500',offset:String(offset)});
+        const q=new URLSearchParams({select:'id,name,city,kind,lat,lng,address,website,source_url,description',active:'eq.true',city:'eq.Санкт-Петербург',kind:'in.('+Object.keys(venueKinds).join(',')+')',order:'id.asc',limit:'500',offset:String(offset)});
         q.append('lat','gte.'+s);q.append('lat','lte.'+n);q.append('lng','gte.'+west);q.append('lng','lte.'+east);
         const page=await chaikaRequest('venues?'+q);if(token!==generation)return;if(!Array.isArray(page))throw Error('Invalid venue response');data.push(...page);if(page.length<500)break;
       }
       const staticRows=await getSnapshot();if(token!==generation)return;
       const names=new Map();for(const v of data){const k=normal(v.name);if(!names.has(k))names.set(k,[]);names.get(k).push(v);}
-      const merged=[...data];for(const v of staticRows){if(!v?.name||!Number.isFinite(v.lat)||!Number.isFinite(v.lng))continue;const k=normal(v.name),group=names.get(k)||[];const match=group.find(x=>x.kind===v.kind&&kmBetween([x.lat,x.lng],[v.lat,v.lng])<.075);if(match){if(v.opening_hours&&!match.opening_hours)match.opening_hours=v.opening_hours;continue;}group.push(v);names.set(k,group);merged.push(v);}
+      const merged=[...data];for(const v of staticRows){if(!v?.name||!Number.isFinite(v.lat)||!Number.isFinite(v.lng))continue;const k=normal(v.name),group=names.get(k)||[];const match=group.find(x=>x.kind===v.kind&&kmBetween([x.lat,x.lng],[v.lat,v.lng])<.075);if(match){if(v.opening_hours&&!match.opening_hours)match.opening_hours=v.opening_hours;if(v.description&&!String(match.description||'').trim())match.description=v.description;continue;}group.push(v);names.set(k,group);merged.push(v);}
       venues=[...new Map(merged.filter(allowed).map(v=>[v.id,v])).values()];lastKey=key;lastAt=Date.now();
     }catch(error){if(token!==generation)return;const staticRows=await getSnapshot();if(token!==generation)return;if(staticRows.length&&!venues.length)venues=staticRows.filter(allowed);failed=!venues.length;console.warn('CHAIKA venues',error);}
     finally{if(token===generation){pending=false;render();}}
