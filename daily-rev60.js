@@ -227,3 +227,88 @@
   const agendaOldRender=renderMap;renderMap=function(){const r=agendaOldRender();renderAgenda();return r;};
   renderMap();
 })();
+
+/* CHAIKA rev68 — fixed mobile viewport and independent Saint Petersburg venues. */
+(() => {
+  const viewport=document.querySelector('meta[name=viewport]');
+  viewport?.setAttribute('content','width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  const css=document.createElement('style');css.textContent=`
+    html,body{overflow-x:hidden!important;max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none!important;touch-action:pan-y}
+    #app,main,#mapView{max-width:100%;min-width:0}
+    #chaikaCityPicker{width:100%;max-width:100%;overflow-x:hidden!important;touch-action:pan-y!important}
+    #chaikaCityPicker .chaika-city-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #chaikaCityPicker .chaika-city-grid button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+    input,textarea,select{font-size:16px!important}
+    #chaikaSupportButton{right:max(14px,calc((100vw - 430px)/2 + 14px))!important;bottom:calc(76px + var(--chaika-mobile-bottom,env(safe-area-inset-bottom,0px)))!important;width:42px!important;height:42px!important}
+    #chaikaAgendaBtn{right:max(64px,calc((100vw - 430px)/2 + 64px))!important;white-space:nowrap;max-width:calc(100vw - 82px)}
+    body.chaika-city-open #chaikaSupportButton,body.chaika-event-filter-open #chaikaSupportButton,body.chaika-agenda-open #chaikaSupportButton,body.chaika-sheet-open #chaikaSupportButton,body.chaika-detail-open #chaikaSupportButton,body.chaika-profile-open #chaikaSupportButton{display:none!important}
+    #chaikaVenueToggle{position:absolute;left:12px;top:56px;z-index:701;background:#17171b;color:#f8d185;border:1px solid #6b593d;border-radius:12px;padding:8px 11px;font:700 12px system-ui;max-width:72%;box-shadow:0 3px 12px #0005}
+    #chaikaVenueToggle[aria-pressed=false]{color:#a7a7ad;border-color:#46464c}
+    #chaikaVenueToggle[hidden]{display:none!important}
+    .chaika-venue-icon{background:transparent!important;border:0!important}
+    .chaika-venue-dot{width:100%;height:100%;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;border:1.5px solid #f8d185;background:#1f1b18;color:#f8d185;box-shadow:0 2px 6px #0005;font:800 11px system-ui}
+    .chaika-venue-dot svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .chaika-venue-popup .leaflet-popup-content-wrapper,.chaika-venue-popup .leaflet-popup-tip{background:#17171b;color:white}
+    .chaika-venue-popup .leaflet-popup-content{margin:14px;width:min(250px,65vw)!important}
+    .chaika-venue-popup h3{margin:0 0 6px;font:800 17px/1.2 system-ui;overflow-wrap:anywhere}
+    .chaika-venue-popup p{margin:6px 0;color:#b8b8bf;font:500 12px/1.4 system-ui;overflow-wrap:anywhere}
+    .chaika-venue-popup button{display:block;width:100%;text-align:left;background:#29292f;color:#fff;border:1px solid #414149;border-radius:9px;min-height:40px;padding:8px;margin:6px 0;font:650 12px system-ui;white-space:normal;overflow-wrap:anywhere}
+    .chaika-venue-popup .venue-route{background:#d8ff43;color:#15170b;border-color:#d8ff43}
+    .chaika-venue-popup .venue-list{max-height:220px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+  `;document.head.appendChild(css);
+  // iOS ignores user-scalable=no in some WebViews: stop page gestures outside the map,
+  // while Leaflet retains its own pinch and drag gestures.
+  const inMap=e=>e.target instanceof Element&&e.target.closest('#map');
+  for(const name of ['gesturestart','gesturechange','gestureend'])document.addEventListener(name,e=>{if(!inMap(e)&&e.cancelable)e.preventDefault();},{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!inMap(e)&&e.cancelable)e.preventDefault();},{passive:false});
+  try{window.Telegram?.WebApp?.disableVerticalSwipes?.();window.Telegram?.WebApp?.expand?.();}catch(_){}
+  const toggle=document.createElement('button');toggle.id='chaikaVenueToggle';toggle.type='button';toggle.hidden=true;toggle.textContent='Бары и клубы';toggle.setAttribute('aria-pressed','true');document.getElementById('mapView').appendChild(toggle);
+  const pane=map.createPane('chaikaVenuesPane');pane.style.zIndex='590';
+  const layer=L.layerGroup().addTo(map);
+  const cacheKey='chaika_spb_venues_v1';
+  let venues=[],enabled=true,loadedAt=0,pending=false,failed=false,retryAt=0;
+  try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(Array.isArray(c?.venues)){venues=c.venues;loadedAt=Date.parse(c.updatedAt)||0;}}catch(_){}
+  const region=()=>{const p=map.getCenter();return map.getZoom()>=10&&p.lat>=59.4&&p.lat<=60.5&&p.lng>=28.8&&p.lng<=31.5;};
+  const label={bar:'Бар',pub:'Паб',nightclub:'Ночной клуб',biergarten:'Пивной сад'};
+  const glass='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16l-8 9L4 4Zm8 9v7m-5 0h10M7 8h10"/></svg>';
+  const safeUrl=v=>{try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch(_){return '';}};
+  const normal=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
+  function button(parent,title,action,klass=''){const b=document.createElement('button');b.type='button';b.textContent=title;b.className=klass;b.onclick=action;parent.appendChild(b);return b;}
+  function line(parent,tag,value){const x=document.createElement(tag);x.textContent=value;parent.appendChild(x);return x;}
+  function popup(v){
+    const box=document.createElement('div');line(box,'h3',v.name);line(box,'p',[label[v.kind]||'Заведение',v.address].filter(Boolean).join(' · '));
+    const url=safeUrl(v.website);if(url)button(box,'Сайт / страница заведения',()=>openEventLink(url));
+    else button(box,'Найти заведение в Яндекс Картах',()=>openEventLink('https://yandex.ru/maps/?text='+encodeURIComponent(v.name+' '+v.address+' Санкт-Петербург')));
+    button(box,'Проложить маршрут',()=>window.chaikaOpenRoute(v),'venue-route');
+    const name=normal(v.name);
+    const events=state.events.filter(e=>isEventCurrent(e)&&name.length>=3&&kmBetween([v.lat,v.lng],[e.lat,e.lng])<=.3&&(normal(e.venue)===name||(name.length>=5&&normal(e.venue).includes(name)))).sort((a,b)=>eventStartsAt(a)-eventStartsAt(b));
+    line(box,'p',events.length?'Предстоящие события':'Подтверждённых событий пока нет');
+    if(events.length){const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const e of events)button(list,formatDate(e)+' · '+e.title,()=>{map.closePopup();showEvent(e.id);});}
+    button(box,'Источник: OpenStreetMap',()=>openEventLink('https://www.openstreetmap.org/'+v.id));
+    L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);return box;
+  }
+  function showVenue(v){L.popup({className:'chaika-venue-popup',maxWidth:270,autoPanPadding:[24,70]}).setLatLng([v.lat,v.lng]).setContent(popup(v)).openOn(map);}
+  function render(){
+    const active=region();toggle.hidden=!active;toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=pending&&!venues.length?'Бары · загрузка…':failed&&!venues.length?'Бары · повторить':venues.length?'Бары и клубы · '+venues.length:'Бары и клубы';
+    layer.clearLayers();if(!active||!enabled)return;
+    const zoom=map.getZoom(),bounds=map.getBounds().pad(.15),cells=new Map(),cell=zoom>=17?25:zoom>=15?44:62;
+    for(const v of venues){if(!bounds.contains([v.lat,v.lng]))continue;const p=map.project([v.lat,v.lng],zoom),key=Math.floor(p.x/cell)+':'+Math.floor(p.y/cell);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(v);}
+    for(const rows of cells.values()){
+      const n=rows.length,v=rows[0],lat=rows.reduce((s,x)=>s+x.lat,0)/n,lng=rows.reduce((s,x)=>s+x.lng,0)/n,size=n>1?30:25;
+      const m=L.marker([lat,lng],{pane:'chaikaVenuesPane',icon:L.divIcon({className:'chaika-venue-icon',html:'<div class="chaika-venue-dot">'+(n>1?n:glass)+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),title:n>1?n+' заведений':v.name,bubblingMouseEvents:false});
+      m.on('click',()=>{if(n===1){showVenue(v);return;}if(zoom<16){map.setView([lat,lng],Math.min(18,zoom+2));return;}const box=document.createElement('div');line(box,'h3','Заведения рядом');const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const item of rows)button(list,item.name,()=>showVenue(item));L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);L.popup({className:'chaika-venue-popup'}).setLatLng([lat,lng]).setContent(box).openOn(map);});
+      layer.addLayer(m);
+    }
+  }
+  async function load(force=false){
+    if(!region()||!enabled||pending||(!force&&((venues.length&&Date.now()-loadedAt<86400000)||Date.now()<retryAt)))return;
+    pending=true;failed=false;render();
+    try{const r=await fetch('/api/venues-spb',{signal:AbortSignal.timeout(55000)});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.venues)||!data.venues.length)throw Error('Empty catalogue');venues=data.venues;loadedAt=Date.parse(data.updatedAt)||Date.now();try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch(_){}}
+    catch(e){failed=true;retryAt=Date.now()+60000;console.warn('CHAIKA venues',e);}
+    finally{pending=false;render();}
+  }
+  toggle.onclick=()=>{if(failed&&!venues.length){enabled=true;load(true);return;}enabled=!enabled;map.closePopup();render();if(enabled)load();};
+  let timer;map.on('moveend',()=>{render();clearTimeout(timer);timer=setTimeout(()=>load(),400);});
+  map.attributionControl?.addAttribution('<a href="https://www.openstreetmap.org/copyright">Заведения © OpenStreetMap contributors</a>');
+  render();load();
+})();
