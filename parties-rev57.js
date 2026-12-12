@@ -1,7 +1,7 @@
 /* CHAIKA rev57 — verified party listings and distinct techno markers. */
 (() => {
-  const isParty = e => Boolean(e && ['party','club','music','concert','techno','rock','classical'].includes(e.category) && String(e.source || '').trim());
-  const isTechno = e => isParty(e) && (e.category==='techno'||e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц/i.test(String(e.title||'')+' '+String(e.description||'')));
+  const isParty = e => Boolean(e && ['party','city_party','club','nightclub','rave','music','concert','techno','rock','classical'].includes(e.category) && String(e.source || '').trim());
+  const isTechno = e => isParty(e) && (e.category==='techno'||e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц|рейв|\brave\b/i.test(String(e.title||'')+' '+String(e.description||'')));
   const validUrl = value => { try { const u = new URL(String(value || '')); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; } catch (_) { return ''; } };
 
   // Venue highlighting and musical genre are separate concepts.
