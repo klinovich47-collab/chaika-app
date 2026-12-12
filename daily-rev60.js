@@ -58,11 +58,15 @@
   }
   function displayCategory(e){
     if(!publicEvent(e))return e.category;
-    const c=e.category,t=(e.title+' '+e.description).toLowerCase();
-    if(c==='party'){
-      if(e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц|\bрейв\b/.test(t))return 'techno';
-      const v=String(e.venue||'').toLowerCase();
-      return /клуб|\bclub\b|vnvnc|к[-– ]?30|k[-– ]?30|грибоедов|\bsound\b|factory 3|triglinki|контркульт|\bblank\b|бланк|ритмы|рассвет|\bcommode\b/.test(v)||/клубная вечеринка|клубный сет/.test(t)?'club':'city_party';
+    const c=e.category,t=[e.title,e.description].join(' ').toLowerCase();
+    if(['party','city_party','club','music','concert','techno','rave','nightclub','other','city_other'].includes(c)){
+      if(c==='techno'||c==='rave'||e.source==='chaika_techno'||/техно|\btechno\b|schranz|шранц|рейв|\brave\b/.test(t))return 'techno';
+      if(['club','nightclub'].includes(c))return 'club';
+      if(c==='city_party')return 'city_party';
+      if(c==='party'||/вечеринк|тусовк|клубный сет|\bparty\b|\bdj[ -]?set\b/.test(t)){
+        const v=String(e.venue||'').toLowerCase();
+        return /клуб|\bclub\b|vnvnc|к[-– ]?30|k[-– ]?30|грибоедов|\bsound\b|factory 3|triglinki|контркульт|\bblank\b|бланк|ритмы|рассвет|\bcommode\b/.test(v)||/клубная вечеринка|клубный сет/.test(t)?'club':'city_party';
+      }
     }
     if(c==='music'){
       if(/классическ|органн|симфони|камерн|скрипк|фортепиан|инструментальн/.test(t))return 'classical';
@@ -79,6 +83,12 @@
   // Keep old user-created icons and groups untouched; use distinct editorial markers.
   const oldGroup=chaikaGroupMarkerIcon;
   chaikaGroupMarkerIcon=function(group){
+    const priority=group.find(e=>displayCategory(e)==='techno')||group.find(e=>['party','city_party','club'].includes(displayCategory(e)));
+    if(priority){
+      const rave=displayCategory(priority)==='techno',size=rave?52:44;
+      return L.divIcon({className:'chaika-priority-star-host',iconSize:[size,size],iconAnchor:[size/2,size/2],html:
+        '<div class="chaika-priority-star '+(rave?'is-rave':'')+'" title="'+(rave?'Техно / рейв':'Вечеринка')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.1 6.8 1-4.9 4.8 1.2 6.8-6-3.2-6 3.2 1.2-6.8-4.9-4.8 6.8-1z"/></svg>'+(group.length>1?'<span class="chaika-city-count">'+group.length+'</span>':'')+'</div>'});
+    }
     const events=group.filter(publicEvent);
     if(!events.length)return oldGroup(group);
     const top=events.find(e=>displayCategory(e)==='techno')||events[0],key=displayCategory(top),d=defs[key]||defs.city_other;
@@ -286,7 +296,7 @@
   document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!inMap(e)&&e.cancelable)e.preventDefault();},{passive:false});
   try{window.Telegram?.WebApp?.disableVerticalSwipes?.();window.Telegram?.WebApp?.expand?.();}catch(_){}
   const toggle=document.createElement('button');toggle.id='chaikaVenueToggle';toggle.type='button';toggle.hidden=true;toggle.textContent='Заведения';toggle.setAttribute('aria-pressed','true');document.getElementById('mapView').appendChild(toggle);
-  const pane=map.createPane('chaikaVenuesPane');pane.style.zIndex='590';
+  const pane=map.createPane('chaikaVenuesPane');pane.style.zIndex='550';
   const layer=L.layerGroup().addTo(map);
   const venueKinds={bar:'Бары',pub:'Пабы',nightclub:'Ночные клубы',museum:'Музеи',theatre:'Театры',cinema:'Кинотеатры',gallery:'Галереи'};
   const venueColors={bar:'#f5ab63',pub:'#e6ce63',nightclub:'#b89afa',museum:'#79b6ef',theatre:'#f398a7',cinema:'#76d4b0',gallery:'#62c8df'};
@@ -357,13 +367,13 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!filter.classList.contains('hidden')){e.preventDefault();closeVenueFilter();}});
   const venueSvg=path=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';
   const venueGlyph={
-    bar:venueSvg('<path fill="currentColor" stroke="none" d="M3.3 4a.8.8 0 0 0-.6 1.3L11 14v5H7a1 1 0 1 0 0 2h10a1 1 0 1 0 0-2h-4v-5l8.3-8.7a.8.8 0 0 0-.6-1.3H3.3Zm3.2 2h11L15 9H9L6.5 6Z" fill-rule="evenodd"/>'),
-    pub:venueSvg('<path fill="currentColor" stroke="none" d="M6 3a3 3 0 0 0-3 3v2h1v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2h1.5a3.5 3.5 0 0 0 0-7H17V7a3 3 0 0 0-3-3 3.2 3.2 0 0 0-4.8 0A3 3 0 0 0 6 3Zm11 9h1.5a1.5 1.5 0 0 1 0 3H17v-3ZM8 10a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1Zm5 0a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1Z" fill-rule="evenodd"/>'),
-    nightclub:venueSvg('<path fill="currentColor" stroke="none" d="M12 3a9 9 0 0 0-9 9v5a4 4 0 0 0 4 4h1a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2H5a7 7 0 0 1 14 0h-3a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1a4 4 0 0 0 4-4v-5a9 9 0 0 0-9-9Z"/>'),
-    theatre:venueSvg('<path fill="currentColor" stroke="none" d="M4 4.5a1 1 0 0 1 1.4-.9C7.2 4.5 9.5 5 12 5s4.8-.5 6.6-1.4a1 1 0 0 1 1.4.9V11c0 5.3-3.1 9.3-8 10-4.9-.7-8-4.7-8-10V4.5ZM7 9a1.2 1.2 0 0 0 0 2.4h2a1.2 1.2 0 0 0 0-2.4H7Zm8 0a1.2 1.2 0 0 0 0 2.4h2a1.2 1.2 0 0 0 0-2.4h-2Zm-6.7 5.5a.7.7 0 0 0-.6 1.1 5 5 0 0 0 8.6 0 .7.7 0 0 0-.6-1.1H8.3Z" fill-rule="evenodd"/>'),
-    cinema:venueSvg('<path fill="currentColor" stroke="none" d="M4 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4Zm5.5 4v8l6.5-4-6.5-4ZM4 6h2v3H4V6Zm0 4.5h2v3H4v-3ZM4 15h2v3H4v-3ZM18 6h2v3h-2V6Zm0 4.5h2v3h-2v-3Zm0 4.5h2v3h-2v-3Z" fill-rule="evenodd"/>'),
-    museum:venueSvg('<path fill="currentColor" stroke="none" d="M11.5 3.1a1 1 0 0 1 1 0l8 4.8A1 1 0 0 1 20 9.8H4a1 1 0 0 1-.5-1.9l8-4.8ZM5 11h3v7H5v-7Zm5.5 0h3v7h-3v-7Zm5.5 0h3v7h-3v-7ZM3 19h18v2H3v-2Z"/>'),
-    gallery:venueSvg('<path fill="currentColor" stroke="none" d="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 2v13l5-5 3 3 4-5 4 5V5H4Zm5 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" fill-rule="evenodd"/>')
+    bar:venueSvg('<path d="M4 4h16l-8 9-8-9ZM12 13v7m-5 0h10M7 7h10"/>'),
+    pub:venueSvg('<path d="M5 8h12v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8Zm12 2h2a2 2 0 0 1 0 4h-2M5 8V6a3 3 0 0 1 5-2 3 3 0 0 1 5 0 2 2 0 0 1 2 2v2M9 11v6m4-6v6"/>'),
+    nightclub:venueSvg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 4v3m8 5h-3M6.3 6.3l2.1 2.1"/>'),
+    theatre:venueSvg('<path d="M5 4c4 2 10 2 14 0v7c0 5-3 8-7 10-4-2-7-5-7-10V4ZM8 10h2m4 0h2m-7 5c1.7 2 4.3 2 6 0"/>'),
+    cinema:venueSvg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/>'),
+    museum:venueSvg('<path d="m3 9 9-5 9 5H3Zm2 11h14M7 11v6m5-6v6m5-6v6"/>'),
+    gallery:venueSvg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/>')
   };
   const actionGlyph={route:venueSvg('<path d="m3 11 18-8-8 18-2-8-8-2Z"/>'),site:venueSvg('<path d="M7 17 17 7M7 7h10v10"/>')};
 
@@ -399,7 +409,7 @@
     const now=new Date(),zoom=map.getZoom(),bounds=map.getBounds().pad(.15),cells=new Map(),cell=zoom>=17?25:zoom>=15?44:62;
     for(const v of venues){if(!allowed(v)||!selectedKinds.has(v.kind)||!bounds.contains([v.lat,v.lng]))continue;const p=map.project([v.lat,v.lng],zoom),key=Math.floor(p.x/cell)+':'+Math.floor(p.y/cell);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(v);}
     for(const rows of cells.values()){
-      const n=rows.length,v=rows[0],lat=rows.reduce((s,x)=>s+x.lat,0)/n,lng=rows.reduce((s,x)=>s+x.lng,0)/n,size=n>1?38:34;
+      const n=rows.length,v=rows[0],lat=rows.reduce((s,x)=>s+x.lat,0)/n,lng=rows.reduce((s,x)=>s+x.lng,0)/n,size=n>1?34:30;
       const hours=venueHours(v,now),color=venueColors[v.kind]||'#777b80';
       const m=L.marker([lat,lng],{pane:'chaikaVenuesPane',icon:L.divIcon({className:'chaika-venue-icon',html:'<div class="chaika-venue-dot'+(n>1?' is-cluster':' is-'+hours.status)+'" style="--venue-color:'+color+'">'+(n>1?n:(venueGlyph[v.kind]||'•'))+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),title:n>1?n+' заведений':v.name+' · '+statusText[hours.status],bubblingMouseEvents:false});
       m.on('click',()=>{if(n===1){showVenue(v);return;}if(zoom<16){map.setView([lat,lng],Math.min(18,zoom+2));return;}const box=document.createElement('div');line(box,'h3','Заведения рядом');const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const item of rows)button(list,item.name,()=>showVenue(item));L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);L.popup({className:'chaika-venue-popup',maxWidth:290,autoPanPaddingTopLeft:[14,94],autoPanPaddingBottomRight:[14,104]}).setLatLng([lat,lng]).setContent(box).openOn(map);});
@@ -434,3 +444,19 @@
   map.attributionControl?.addAttribution('<a href="https://www.openstreetmap.org/copyright">Заведения © OpenStreetMap contributors (ODbL)</a>');
   render();load();
 })();
+
+/* rev75 — quiet graphite markers and priority nightlife stars. */
+(()=>{const css=document.createElement('style');css.textContent=`
+.chaika-venue-dot{width:26px;height:26px;border-radius:50%;border:1px solid #fff9;background:#19191d;color:#b5b5bb;box-shadow:0 1px 3px #0004}
+.chaika-venue-dot.is-open{background:#19191d;color:var(--venue-color);border:1.5px solid var(--venue-color)}
+.chaika-venue-dot.is-closed{background:#797b80;color:#fff;border:1px solid #fff9}
+.chaika-venue-dot.is-unknown{background:#33363b;color:#b5b5bb;border:1px solid #a6a6af}
+.chaika-venue-dot svg,.venue-heading-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.chaika-venue-dot.is-cluster{width:29px;height:29px;background:#19191d;color:#fff;border:1px solid #fff9}
+.chaika-city-marker{border-radius:50%;background:#19191d;color:#d8ff43;border:1px solid #fff9;box-shadow:0 1px 3px #0004}
+.chaika-priority-star-host{background:none!important;border:0!important;z-index:1900!important}
+.chaika-priority-star{width:100%;height:100%;position:relative;display:grid;place-items:center;color:#d8ff43;filter:drop-shadow(0 2px 3px #0006)}
+.chaika-priority-star.is-rave{color:#ff477e}
+.chaika-priority-star svg{width:88%;height:88%;fill:currentColor;stroke:#17171b;stroke-width:1;stroke-linejoin:round}
+.chaika-priority-star .chaika-city-count{top:0;right:0}
+`;document.head.appendChild(css);renderMap();})();
