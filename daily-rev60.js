@@ -122,7 +122,7 @@
   function addPublicLink(container,e){
     if(!container||!publicEvent(e))return;
     const link=container.querySelector('[data-event-link],[data-detail-link]');
-    if(link&&e.ticketUrl)link.textContent='Билеты / информация';
+    if(link&&e.ticketUrl)link.textContent=displayCategory(e)==='cinema'?'Сайт кинотеатра / сеансы':'Билеты / информация';
     else if(e.sourceUrl&&!container.querySelector('[data-city-source]')){
       const b=document.createElement('button');b.type='button';b.className='secondary-btn';b.dataset.citySource='1';b.textContent='Анонс';b.onclick=()=>openEventLink(e.sourceUrl);container.appendChild(b);
     }
@@ -184,7 +184,10 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.classList.contains('hidden')){e.preventDefault();closeFilters();}});
   const oldRender=renderMap;renderMap=function(){const r=oldRender();if(!panel.classList.contains('hidden')){const counts=new Map();for(const e of baseFiltered()){const k=filterKey(e);counts.set(k,(counts.get(k)||0)+1);}grid.querySelectorAll('[data-event-category]').forEach(b=>{b.querySelector('.city-filter-count').textContent=String(counts.get(b.dataset.eventCategory)||0);});redrawSelection();}return r;};
 
-  // rev66: scrollable city agenda, synchronized with category selection.
+  // A cinema schedule is a day listing, not a screening at midnight.
+  const priorCityFormat=formatDate;
+  formatDate=function(e){if(publicEvent(e)&&filterKey(e)==='cinema'&&String(e.title).startsWith('Киноафиша — ')){return new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(new Date(eventStartsAt(e)+12*HOUR))+' · Сеансы в течение дня';}return priorCityFormat(e);};
+    // rev66: scrollable city agenda, synchronized with category selection.
   const agenda=document.createElement('section');agenda.id='chaikaAgenda';agenda.className='hidden';agenda.setAttribute('aria-label','Городская афиша');agenda.setAttribute('aria-hidden','true');
   agenda.innerHTML='<header class="agenda-header"><div class="agenda-top"><button type="button" class="agenda-back">‹ Карта</button><button type="button" class="agenda-filter">Категории ▾</button></div><h2>Афиша города</h2><p class="agenda-summary" aria-live="polite"></p><input class="agenda-search" type="search" placeholder="Найти событие или место" aria-label="Поиск по афише"></header><div class="agenda-list"></div>';
   document.body.appendChild(agenda);
