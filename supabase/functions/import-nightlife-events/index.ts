@@ -7,7 +7,7 @@ const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,header
 const clean=(v:unknown,max=160)=>String(v??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,max);
 const compact=(v:unknown)=>clean(v,500).toLowerCase().replace(/ё/g,"е").replace(/x/g,"х").replace(/[^\p{L}\p{N}]/gu,"");
 const placeKey=(v:unknown)=>compact(clean(v).replace(/\b(?:concert hall|club|nightclub|bar)\b|(?:^|\s)(?:клуб|бар)(?:\s|$)/gi," "));
-const addrKey=(v:unknown)=>compact(clean(v,500).replace(/санкт[- ]петербург|улица|ул\.|проспект|пр-т|площадь|пл\.|набережная|наб\./gi,""));
+const addrKey=(v:unknown)=>compact(clean(v,500).replace(/санкт[- ]петербург|улица|ул\.|проспект|пр-т|линия|площадь|пл\.|набережная|наб\./gi,""));
 const safe=(v:unknown)=>{try{const u=new URL(String(v));return u.protocol==="https:"?u.href:null}catch{return null}};
 function spbDate(v:number){return new Date(v+TZ).toISOString().slice(0,10)}
 function dt(v:unknown){if(typeof v!=="string"||! /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v))return NaN;return Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(v)?v:v+"+03:00")}
@@ -49,7 +49,7 @@ Deno.serve(async req=>{
   // Priority to listings from previous night and the next day; remaining nightlife dates follow.
   const sorted=all.sort((a,b)=>a.split("/event/")[1].slice(0,10).localeCompare(b.split("/event/")[1].slice(0,10)));
   // Daily pages contain other kinds of events; ensure the main nightlife feed is never crowded out.
-  const main=new Set(list[0]||[]), selected=[...new Set([...sorted.filter(u=>main.has(u)),...sorted])].slice(0,90);
+  const main=new Set(list[0]||[]), core=sorted.filter(u=>main.has(u)), rest=sorted.filter(u=>!main.has(u)); const offset=rest.length?(Math.floor(now/(30*60000))*Math.max(1,90-core.length))%rest.length:0; const selected=[...core,...rest.slice(offset),...rest.slice(0,offset)].slice(0,90);
   const existing:any[]=[];for(let i=0;;i+=500){const {data,error}=await db.from("events").select("id,title,source,source_event_id,source_url,venue,lat,lng,starts_at,expires_at,description,image_url,ticket_url,moderation_status").gte("starts_at",new Date(now-2*DAY).toISOString()).lte("starts_at",new Date(until).toISOString()).order("id").range(i,i+499);if(error)throw error;existing.push(...data);if(data.length<500)break}
   // Fetch in bounded batches. Do not copy prose from the source: use title, genres and factual line-up only.
   const parsed=await batches(selected,8,async url=>{try{const h=await read(url);const event=ld(h).find(e=>String(e["@type"]).includes("Event")&&e.startDate&&e.location&&e.name);return event?{url,event}:null}catch(e){errors.push(url+": "+String(e));return null}});
@@ -80,7 +80,7 @@ Deno.serve(async req=>{
    const mod=moderation([title,place,genre,artists.join(" "),clean(e.description,1500)].join(" "));
    if(mod==="rejected")continue;
    const img=safe(typeof e.image==="string"?e.image:Array.isArray(e.image)?e.image[0]:e.image?.url),ticket=safe(offer?.url)||null;
-   const duplicateRow=sameURL||existing.find(x=>x.source&&compact(x.title)===compact(title)&&Math.abs(Date.parse(x.starts_at)-start)<30*60000&&Math.abs(Number(x.lat)-Number(v.lat))<.003&&Math.abs(Number(x.lng)-Number(v.lng))<.005);
+   const duplicateRow=sameURL||existing.find(x=>x.source&&(compact(x.title)===compact(title)||(Math.min(compact(x.title).length,compact(title).length)>=7&&(compact(x.title).startsWith(compact(title))||compact(title).startsWith(compact(x.title)))))&&Math.abs(Date.parse(x.starts_at)-start)<30*60000&&Math.abs(Number(x.lat)-Number(v.lat))<.003&&Math.abs(Number(x.lng)-Number(v.lng))<.005);
    if(duplicateRow){
     duplicate++;
     // Preserve editorial moderation, identity, user activity and existing official times.
