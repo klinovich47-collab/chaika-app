@@ -265,12 +265,41 @@
   const toggle=document.createElement('button');toggle.id='chaikaVenueToggle';toggle.type='button';toggle.hidden=true;toggle.textContent='Заведения';toggle.setAttribute('aria-pressed','true');document.getElementById('mapView').appendChild(toggle);
   const pane=map.createPane('chaikaVenuesPane');pane.style.zIndex='590';
   const layer=L.layerGroup().addTo(map);
-  const cacheKey='chaika_nationwide_venues_v2';
+  const venueKinds={bar:'Бары',pub:'Пабы',nightclub:'Ночные клубы',museum:'Музеи',theatre:'Театры',cinema:'Кинотеатры',gallery:'Галереи'};
+  const allowed=v=>Object.prototype.hasOwnProperty.call(venueKinds,v?.kind);
+  let selectedKinds=new Set(Object.keys(venueKinds));
+  try{const saved=JSON.parse(localStorage.getItem('chaika_venue_filter_v71')||'null');if(Array.isArray(saved))selectedKinds=new Set(saved.filter(k=>Object.prototype.hasOwnProperty.call(venueKinds,k)));}catch(_){}
   let venues=[],enabled=true,pending=false,failed=false,generation=0,lastKey='',lastAt=0;let snapshot=null;let snapshotPromise=null;
-  async function getSnapshot(){if(snapshot)return snapshot;if(!snapshotPromise)snapshotPromise=fetch('/spb-venues.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Snapshot not published');return r.json();}).then(d=>{if(!Array.isArray(d.venues))throw Error('Invalid snapshot');snapshot=d.venues;return snapshot;}).catch(()=>[]).finally(()=>{snapshotPromise=null;});return snapshotPromise;}
+  async function getSnapshot(){if(snapshot)return snapshot;if(!snapshotPromise)snapshotPromise=fetch('/spb-venues.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Snapshot not published');return r.json();}).then(d=>{if(!Array.isArray(d.venues))throw Error('Invalid snapshot');snapshot=d.venues.filter(allowed);return snapshot;}).catch(()=>[]).finally(()=>{snapshotPromise=null;});return snapshotPromise;}
 
   const region=()=>map.getZoom()>=9;
-  const label={bar:'Бар',pub:'Паб',nightclub:'Ночной клуб',biergarten:'Пивной сад',concert_hall:'Концертная площадка',restaurant:'Ресторан',theatre:'Театр',museum:'Музей',cinema:'Кинотеатр',other:'Площадка',cafe:'Кафе',gallery:'Галерея',karaoke:'Караоке',bowling:'Боулинг'};
+  const label={bar:'Бар',pub:'Паб',nightclub:'Ночной клуб',theatre:'Театр',museum:'Музей',cinema:'Кинотеатр',gallery:'Галерея'};
+  const filter=document.createElement('section');filter.id='chaikaVenueFilter';filter.className='hidden';filter.setAttribute('role','dialog');filter.setAttribute('aria-modal','true');filter.setAttribute('aria-label','Фильтр заведений');filter.setAttribute('aria-hidden','true');
+  filter.innerHTML='<div class="venue-filter-backdrop" data-venue-close></div><div class="venue-filter-sheet"><header><div><h2>Заведения</h2><p>Что показать на карте?</p></div><button type="button" class="venue-filter-close" data-venue-close aria-label="Закрыть">×</button></header><div class="venue-filter-controls"><button type="button" data-venue-all>Выбрать все</button><button type="button" data-venue-none>Снять все</button></div><div class="venue-filter-options"></div><footer><button type="button" class="venue-filter-apply">Показать на карте</button></footer></div>';
+  document.body.appendChild(filter);
+  const filterStyle=document.createElement('style');filterStyle.textContent=`
+    #chaikaVenueFilter{position:fixed;inset:0;z-index:2950;display:flex;align-items:flex-end;justify-content:center;isolation:isolate}
+    #chaikaVenueFilter.hidden{display:none!important}.venue-filter-backdrop{position:absolute;inset:0;background:#0009}
+    .venue-filter-sheet{position:relative;width:min(100%,520px);max-height:85dvh;display:flex;flex-direction:column;overflow:hidden;background:#151519;border:1px solid #303038;border-radius:26px 26px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box;color:#fff}
+    .venue-filter-sheet header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.venue-filter-sheet h2{margin:0;font:800 22px system-ui}.venue-filter-sheet p{margin:4px 0 12px;color:#a6a6af;font:500 13px system-ui}
+    .venue-filter-close,.venue-filter-controls button{border:1px solid #38383f;background:#25252b;color:white;border-radius:12px;padding:10px;font:700 13px system-ui;min-height:40px}.venue-filter-close{font-size:22px;line-height:1;width:40px;padding:0}
+    .venue-filter-controls{display:flex;gap:8px;margin-bottom:10px}.venue-filter-controls button{flex:1}
+    .venue-filter-options{overflow:auto;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;touch-action:pan-y!important;overscroll-behavior:contain}
+    .venue-filter-option{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid #35353d;border-radius:13px;background:#202025;color:#fff;min-height:52px;padding:9px;font:650 13px/1.2 system-ui;text-align:left;overflow-wrap:anywhere}
+    .venue-filter-option[aria-pressed=true]{border-color:#d8ff43;background:#282c1c;color:#d8ff43}.venue-filter-option span:last-child{flex:none;font:700 12px system-ui}
+    .venue-filter-sheet footer{padding-top:12px}.venue-filter-apply{width:100%;min-height:46px;border:0;border-radius:13px;background:#d8ff43;color:#15170b;font:800 14px system-ui}
+    body.chaika-venue-filter-open #chaikaSupportButton,body.chaika-venue-filter-open #chaikaAgendaBtn,body.chaika-venue-filter-open #chaikaPivotCta,body.chaika-venue-filter-open #chaikaPartiesBtn{display:none!important}
+  `;document.head.appendChild(filterStyle);
+  let draft=new Set();
+  const options=filter.querySelector('.venue-filter-options');
+  function drawVenueFilter(){options.replaceChildren();for(const [kind,title] of Object.entries(venueKinds)){const b=document.createElement('button');b.type='button';b.className='venue-filter-option';b.setAttribute('aria-pressed',String(draft.has(kind)));const name=document.createElement('span');name.textContent=title;const status=document.createElement('span');status.textContent=draft.has(kind)?'✓':'○';b.append(name,status);b.onclick=()=>{draft.has(kind)?draft.delete(kind):draft.add(kind);drawVenueFilter();};options.appendChild(b);}}
+  function closeVenueFilter(){filter.classList.add('hidden');filter.setAttribute('aria-hidden','true');document.body.classList.remove('chaika-venue-filter-open');}
+  function openVenueFilter(){draft=new Set(selectedKinds);drawVenueFilter();filter.classList.remove('hidden');filter.setAttribute('aria-hidden','false');document.body.classList.add('chaika-venue-filter-open');}
+  filter.querySelectorAll('[data-venue-close]').forEach(b=>b.onclick=closeVenueFilter);
+  filter.querySelector('[data-venue-all]').onclick=()=>{draft=new Set(Object.keys(venueKinds));drawVenueFilter();};
+  filter.querySelector('[data-venue-none]').onclick=()=>{draft.clear();drawVenueFilter();};
+  filter.querySelector('.venue-filter-apply').onclick=()=>{selectedKinds=new Set(draft);try{localStorage.setItem('chaika_venue_filter_v71',JSON.stringify([...selectedKinds]));}catch(_){}closeVenueFilter();map.closePopup();render();if(failed)load(true);};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!filter.classList.contains('hidden')){e.preventDefault();closeVenueFilter();}});
   const glass='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16l-8 9L4 4Zm8 9v7m-5 0h10M7 8h10"/></svg>';
   const safeUrl=v=>{try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch(_){return '';}};
   const normal=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
@@ -290,13 +319,13 @@
   }
   function showVenue(v){L.popup({className:'chaika-venue-popup',maxWidth:270,autoPanPadding:[24,70]}).setLatLng([v.lat,v.lng]).setContent(popup(v)).openOn(map);}
   function render(){
-    const active=region();toggle.hidden=!active;toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=pending?'Заведения · загрузка…':failed?'Заведения · повторить':venues.length?'Заведения · '+venues.filter(v=>map.getBounds().contains([v.lat,v.lng])).length:'Заведения · 0';
+    const active=region();toggle.hidden=!active;toggle.removeAttribute('aria-pressed');toggle.setAttribute('aria-haspopup','dialog');const count=venues.filter(v=>allowed(v)&&selectedKinds.has(v.kind)&&map.getBounds().contains([v.lat,v.lng])).length;toggle.textContent=pending?'Заведения · загрузка… ▾':failed?'Заведения · повторить ▾':selectedKinds.size===0?'Заведения скрыты ▾':'Заведения · '+count+' ▾';
     layer.clearLayers();if(!active||!enabled)return;
     const zoom=map.getZoom(),bounds=map.getBounds().pad(.15),cells=new Map(),cell=zoom>=17?25:zoom>=15?44:62;
-    for(const v of venues){if(!bounds.contains([v.lat,v.lng]))continue;const p=map.project([v.lat,v.lng],zoom),key=Math.floor(p.x/cell)+':'+Math.floor(p.y/cell);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(v);}
+    for(const v of venues){if(!allowed(v)||!selectedKinds.has(v.kind)||!bounds.contains([v.lat,v.lng]))continue;const p=map.project([v.lat,v.lng],zoom),key=Math.floor(p.x/cell)+':'+Math.floor(p.y/cell);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(v);}
     for(const rows of cells.values()){
       const n=rows.length,v=rows[0],lat=rows.reduce((s,x)=>s+x.lat,0)/n,lng=rows.reduce((s,x)=>s+x.lng,0)/n,size=n>1?30:25;
-      const m=L.marker([lat,lng],{pane:'chaikaVenuesPane',icon:L.divIcon({className:'chaika-venue-icon',html:'<div class="chaika-venue-dot">'+(n>1?n:({bar:glass,pub:glass,nightclub:'♪',biergarten:glass,restaurant:'♨',cafe:'☕',theatre:'Т',cinema:'К',museum:'М',gallery:'Г',concert_hall:'♪'}[v.kind]||'•'))+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),title:n>1?n+' заведений':v.name,bubblingMouseEvents:false});
+      const m=L.marker([lat,lng],{pane:'chaikaVenuesPane',icon:L.divIcon({className:'chaika-venue-icon',html:'<div class="chaika-venue-dot">'+(n>1?n:({bar:glass,pub:glass,nightclub:'♪',theatre:'Т',cinema:'К',museum:'М',gallery:'Г'}[v.kind]||'•'))+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),title:n>1?n+' заведений':v.name,bubblingMouseEvents:false});
       m.on('click',()=>{if(n===1){showVenue(v);return;}if(zoom<16){map.setView([lat,lng],Math.min(18,zoom+2));return;}const box=document.createElement('div');line(box,'h3','Заведения рядом');const list=document.createElement('div');list.className='venue-list';box.appendChild(list);for(const item of rows)button(list,item.name,()=>showVenue(item));L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);L.popup({className:'chaika-venue-popup'}).setLatLng([lat,lng]).setContent(box).openOn(map);});
       layer.addLayer(m);
     }
@@ -310,18 +339,18 @@
     try{
       const data=[],ranges=w<=e?[[w,e]]:[[w,180],[-180,e]];
       for(const [west,east] of ranges)for(let offset=0;;offset+=500){
-        const q=new URLSearchParams({select:'id,name,city,kind,lat,lng,address,website,source_url',active:'eq.true',city:'eq.Санкт-Петербург',order:'id.asc',limit:'500',offset:String(offset)});
+        const q=new URLSearchParams({select:'id,name,city,kind,lat,lng,address,website,source_url',active:'eq.true',city:'eq.Санкт-Петербург',kind:'in.('+Object.keys(venueKinds).join(',')+')',order:'id.asc',limit:'500',offset:String(offset)});
         q.append('lat','gte.'+s);q.append('lat','lte.'+n);q.append('lng','gte.'+west);q.append('lng','lte.'+east);
         const page=await chaikaRequest('venues?'+q);if(token!==generation)return;if(!Array.isArray(page))throw Error('Invalid venue response');data.push(...page);if(page.length<500)break;
       }
       const staticRows=await getSnapshot();if(token!==generation)return;
       const names=new Map();for(const v of data){const k=normal(v.name);if(!names.has(k))names.set(k,[]);names.get(k).push(v);}
       const merged=[...data];for(const v of staticRows){if(!v?.name||!Number.isFinite(v.lat)||!Number.isFinite(v.lng))continue;const k=normal(v.name),group=names.get(k)||[];if(group.some(x=>kmBetween([x.lat,x.lng],[v.lat,v.lng])<.075))continue;group.push(v);names.set(k,group);merged.push(v);}
-      venues=[...new Map(merged.map(v=>[v.id,v])).values()];lastKey=key;lastAt=Date.now();
-    }catch(error){if(token!==generation)return;const staticRows=await getSnapshot();if(token!==generation)return;if(staticRows.length&&!venues.length)venues=staticRows;failed=!venues.length;console.warn('CHAIKA venues',error);}
+      venues=[...new Map(merged.filter(allowed).map(v=>[v.id,v])).values()];lastKey=key;lastAt=Date.now();
+    }catch(error){if(token!==generation)return;const staticRows=await getSnapshot();if(token!==generation)return;if(staticRows.length&&!venues.length)venues=staticRows.filter(allowed);failed=!venues.length;console.warn('CHAIKA venues',error);}
     finally{if(token===generation){pending=false;render();}}
   }
-  toggle.onclick=()=>{if(failed){enabled=true;load(true);return;}enabled=!enabled;map.closePopup();render();if(enabled)load();};
+  toggle.onclick=()=>{if(failed)load(true);openVenueFilter();};
   let timer;map.on('moveend',()=>{render();clearTimeout(timer);timer=setTimeout(()=>{if(!pending)load();},250);});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(true);});
   setInterval(()=>{if(!document.hidden)load(true);},120000);
