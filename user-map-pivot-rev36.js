@@ -68,7 +68,7 @@
   }
 
   function onlyPeopleEvents(list) {
-    return (Array.isArray(list) ? list : []).filter(e => !String(e?.source || '').trim() || (['party','music'].includes(e.category) && String(e.source || '').trim()));
+    return (Array.isArray(list) ? list : []).filter(e => e && Number.isFinite(e.lat) && Number.isFinite(e.lng) && Math.abs(e.lat)<=90 && Math.abs(e.lng)<=180);
   }
 
   let areaRequestSequence = 0;
@@ -81,7 +81,6 @@
       const q = new URLSearchParams();
       q.set('select', 'id,title,category,event_type,starts_at,expires_at,price_rub,venue,lat,lng,age_limit,description,ticket_url,image_url,promoted,going_count,source,source_url,moderation_status');
       q.append('moderation_status', 'eq.published');
-      q.append('and', '(or(source.is.null,category.in.(party,music)))');
       q.append('starts_at', `lte.${to.toISOString()}`);
       q.set('or', `(expires_at.gt.${now.toISOString()},and(expires_at.is.null,starts_at.gt.${staleCutoff.toISOString()}))`);
       q.set('order', 'starts_at.asc');
@@ -103,7 +102,7 @@
     const empty = document.getElementById('mapEmpty');
     if (!empty) return;
     if (!state.events.length) {
-      empty.innerHTML = '<strong>Пока рядом тихо</strong><br><span>Создай первое событие — кто-нибудь может быть совсем рядом.</span>';
+      empty.innerHTML = '<strong>Пока нет подтверждённых событий рядом</strong><br><span>Афиша обновляется. Попробуй выбрать другой район города.</span>';
       empty.classList.remove('hidden');
     }
   }
@@ -162,7 +161,7 @@
     const hint = document.createElement('div');
     hint.id = 'chaikaPivotHint';
     hint.className = 'chaika-pivot-hint';
-    hint.innerHTML = '<strong>Что происходит рядом?</strong><span>На карте — встречи людей и клубные вечеринки.</span>';
+    hint.innerHTML = '<strong>Что происходит рядом?</strong><span>На карте — встречи людей и городская афиша.</span>';
     document.body.appendChild(hint);
     setTimeout(() => hint.remove(), 6500);
   }
